@@ -1,0 +1,10 @@
+project_id = "lm-legal-mvp"
+
+[db]
+major_version = 16
+
+[api]
+enabled = true
+
+[auth]
+enabled = false

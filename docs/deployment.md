@@ -1,0 +1,98 @@
+# Deployment setup: Supabase, Vercel, Brevo, and GitHub
+
+This app uses **Express + PostgreSQL** behind same-origin `/api` routes. Supabase is the database and private proof-storage provider; Vercel serves the Vite SPA and Node serverless functions; Brevo supplies SMTP delivery. All application tables have RLS enabled and no client-facing Supabase policies; the app uses only a private server database connection, not the Supabase anon key. The Supabase service-role key, database URL, session secret, email encryption key, SMTP credentials, and scanner token are server-only secrets.
+
+## 1. Supabase
+
+1. Create a Supabase project. Choose a region suitable for your users and data-residency commitments.
+2. In **Project Settings → Database**, copy the connection string for the **Transaction pooler** for Vercel runtime (`DATABASE_URL`). Use the pooler hostname, port, username, password, and database shown for your project. Encode special characters in the password as URL-encoded characters. If your provider requires TLS without exposing a CA certificate, set `DATABASE_SSL=require`; otherwise keep certificate verification enabled and validate the pooler's TLS settings.
+3. Apply the schema once from a trusted machine with `psql` or the Supabase SQL editor:
+
+   ```sh
+   DATABASE_URL='your-migration-connection-string' npm run db:migrate
+   ```
+
+   For migrations, use the direct database connection where available. Do not run schema DDL from a Vercel function. The migration is `supabase/migrations/202612110001_initial_schema.sql`.
+4. Create a **private** Supabase Storage bucket named `payment-proofs`, with a 4 MB maximum object size. Keep it private and do not add public read policies. The API accesses it with the service-role key only.
+5. In **Project Settings → API**, copy the project URL and the `service_role` secret. Put these only in Vercel server environment variables. Never use the service-role key in frontend code or a `VITE_` variable.
+6. Keep database network access and database credentials restricted. Backups and PITR depend on the Supabase plan; enable and test them before any real member data is stored.
+7. Bootstrap the first production OWNER from a trusted machine over the restricted database connection. This command refuses to create an owner if one already exists and does not expose an owner-creation web endpoint. Load the password from a secure secret manager or prompt securely; never put it in shell history, CI, or a committed file:
+
+   ```sh
+   export DATABASE_URL='restricted-migration-connection'
+   export BOOTSTRAP_OWNER_NAME='LM Legal Owner'
+   export BOOTSTRAP_OWNER_EMAIL='owner@your-domain'
+   read -s BOOTSTRAP_OWNER_PASSWORD; export BOOTSTRAP_OWNER_PASSWORD
+   npm run bootstrap:owner
+   unset BOOTSTRAP_OWNER_PASSWORD
+   ```
+
+   Confirm the owner can sign in and then remove the temporary environment values. Bootstrap is disabled once any OWNER exists.
+
+Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by default). Sessions and login/proof-upload rate-limit counters are stored in migrated PostgreSQL tables; rate limiting does not rely on per-instance memory. Expired rate-limit buckets are pruned by the scheduled maintenance request. Do not point Vercel at a local Supabase address.
+
+## 2. Vercel
+
+1. Push this repository to GitHub, then import it into Vercel. The checked-in `vercel.json` configures the Vite build and SPA fallback. `/api` and `/api/*` are served by the Express functions in `api/index.ts` and `api/[...path].ts`.
+2. Set the project Node.js version to **22.x**. Keep the default build command `npm run build` and output directory `dist`.
+3. Add these variables separately for **Development**, **Preview**, and **Production** as appropriate:
+
+   - `NODE_ENV=production` for Preview and Production
+   - `DATABASE_URL` = Supabase transaction-pooler connection string
+   - `PG_POOL_MAX=2`
+   - `SESSION_SECRET` = at least 32 random characters, unique per environment (`openssl rand -base64 48`)
+   - `PUBLIC_APP_URL` = the canonical HTTPS URL for this environment
+   - `EMAIL_TOKEN_ENCRYPTION_KEY` = 32 random bytes as 64 hex characters (`openssl rand -hex 32`); keep it stable for the lifetime of queued email messages
+   - `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_PROOF_BUCKET=payment-proofs`, and `PAYMENT_STORAGE_PROVIDER=supabase`
+   - `MALWARE_SCAN_URL` and `MALWARE_SCAN_TOKEN` for the private scanner service (see section 5)
+   - `CRON_SECRET` = a strong random bearer secret for the scheduled reminder endpoint (set the same Vercel Cron secret so scheduled calls send `Authorization: Bearer <secret>`)
+   - `BANK_ACCOUNT_NAME`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_BRANCH_CODE`, `BANK_ACCOUNT_TYPE`
+
+   Do not define `VITE_` variables for any secret. Frontend variables are embedded in the browser bundle.
+4. Set the custom domain and TLS in Vercel, set `PUBLIC_APP_URL` to that HTTPS origin, redeploy, then test `/login`, `/api/health`, and the browser Network panel. Vercel Preview deployments need their own `PUBLIC_APP_URL` if you want verification/reset links to return to the Preview deployment.
+5. Add a Vercel project build that can import the Node API function and test a Preview deployment before Production. Do not expose actual member records in Preview.
+6. Before pointing the production domain at the app, run `npm run preflight:production` from a trusted environment holding the intended production configuration. It reports missing/unsafe setting names only and never prints secret values.
+
+The current local filesystem proof adapter is for development only. Vercel's filesystem is ephemeral; production must use the Supabase private Storage adapter and the private malware scanner. A proof upload intentionally fails closed when scanning or storage is not configured.
+
+## 3. Brevo SMTP
+
+1. Verify the sending domain in Brevo and publish its requested SPF/DKIM DNS records. Set a monitored sender such as `LM Legal <no-reply@your-domain>` as `EMAIL_FROM`.
+2. Create a Brevo SMTP key in the Brevo SMTP settings. `SMTP_USER` is the SMTP login shown by Brevo; `SMTP_PASSWORD` is the generated SMTP key. Do not substitute a Brevo API key unless you deliberately implement the API transport.
+3. Use host `smtp-relay.brevo.com`, port `587`, and STARTTLS (`SMTP_SECURE=false`). The transport upgrades to TLS; port 465 would instead use `SMTP_SECURE=true`.
+4. Configure the same variables for the Vercel API and the outbox worker. The worker is a long-running process and should **not** be run as an infinite loop inside a Vercel serverless function. It requeues sends stuck in `SENDING` for over ten minutes; SMTP delivery is at-least-once, so a crash after SMTP acceptance but before the `SENT` update can produce a duplicate. Deploy it as a scheduled/always-on worker (or convert it to a scheduled batch) with the same Supabase database and Brevo credentials. `vercel.json` schedules `/api/cron/task-reminders` daily at 09:00 UTC; configure Vercel Cron to send the `CRON_SECRET` bearer token. The endpoint queues one deduplicated reminder per eligible member/task/due date when the deadline is within 36 hours; it does not send email directly.
+5. Verify authentication emails, reset links, delivery, spam placement, and bounce handling using test addresses before enabling real registration.
+
+## 4. Email templates
+
+Email is rendered server-side with inline CSS and plain-text alternatives. Templates must remain readable without remote assets, use the canonical URL, escape user-provided values, include the purpose and expiry, and avoid exposing credentials or account-existence information. Add an explicit template and integration test before queueing a new notification type.
+
+## 5. Private proof scanning and storage
+
+Payment proof contains financial/personal information. The Vercel function validates PDF/JPEG/PNG signatures, enforces a 4 MB cap, and calls a scanner **before** storing the file. Do not send proof to a public malware-scanning service. Deploy a private, authenticated ClamAV gateway close to the API; it should accept a raw upload over HTTPS, stream it to ClamAV, retain no request body, and return `{ "clean": true }` only after a clean scan. The API sends `Authorization: Bearer <MALWARE_SCAN_TOKEN>` and fails closed on a timeout, non-2xx response, malformed response, or infected file. Restrict the scanner network route and rotate the shared token.
+
+Proofs go to the private Supabase bucket. The API stores only the opaque object key and metadata in Postgres. The review endpoint checks staff role, logs access, and returns an attachment rather than a public URL. Configure retention and deletion with the Information Officer before production.
+
+## 6. GitHub Actions
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`/`master`: clean install from `package-lock.json`, npm audit, TypeScript checks, unit tests, migration against an ephemeral Postgres 16 service, API integration tests, and production build. Dependabot is enabled for npm and GitHub Actions. Protect `main`: require the CI check, review changes touching auth/payments/PII, and disallow force pushes. Configure GitHub secret scanning / push protection in repository settings too; workflow scanning is an extra check, not a substitute.
+
+CI uses throwaway local Postgres values and does not need Supabase, Vercel, Brevo, banking, or malware-scanner secrets. Never put production secrets in Actions variables for this test suite.
+
+## 7. Local development
+
+```sh
+cp .env.example .env
+# Fill local Postgres and email-token encryption variables
+npm ci
+npm run db:migrate
+npm run dev:api
+npm run dev
+```
+
+The Vite dev server proxies `/api` to port 3001. To test SMTP delivery, run `npm run dev:email` with a local/dev Brevo configuration. The API requires a reachable Postgres database. `npm run test:integration` is destructive and now refuses to run unless `NODE_ENV=test` and the database name contains a distinct `test` segment (for example `lm_legal_test`); use only an empty, disposable database, never a shared or production database. It truncates the test schema as part of setup. For local proof upload, run an authenticated ClamAV daemon and configure `CLAMD_HOST`, `CLAMD_PORT`, and an external private `PAYMENT_PROOF_DIR`; this filesystem mode is not a production Vercel setup.
+
+## 8. Known deployment gate
+
+Before using actual member or payment data, deploy and exercise the Supabase private bucket and authenticated ClamAV gateway, run the outbox worker reliably with Brevo credentials, exercise the admin payment queue and proof-download/review flow, test against the selected Supabase pooler and Vercel runtime (including function/request limits), verify session cookie behavior on the canonical domain, and have security/privacy review the retention, POPIA, backup, access-control, and incident-response setup. This repository contains setup scaffolding; it is not a production launch certification.

@@ -1,0 +1,51 @@
+{
+  "name": "lm-legal-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.19.0 <23" },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "dev:api": "tsx watch server/index.ts",
+    "dev:email": "tsx watch server/email-worker.ts",
+    "seed:demo": "tsx server/seed.ts",
+    "bootstrap:owner": "tsx server/bootstrap-owner.ts",
+    "preflight:production": "RUN_PREFLIGHT=1 tsx server/preflight.ts", 
+    "test": "tsx --test server/task-policy.test.ts server/email-templates.test.ts server/submission-format.test.ts server/preflight.test.ts",
+    "test:integration": "tsx --test server/api.integration.test.ts",
+    "db:migrate": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/migrations/202612110001_initial_schema.sql", 
+    "build": "tsc -b && vite build",
+    "check": "tsc -b && tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --strict --skipLibCheck --ignoreConfig server/*.ts api/*.ts"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "argon2": "^0.45.2",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "file-type": "^21.3.4",
+    "helmet": "^8.3.1",
+    "lucide-react": "latest",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
+    "react": "latest",
+    "react-dom": "latest",
+    "typescript": "latest",
+    "vite": "latest",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/connect-pg-simple": "^7.0.3",
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/multer": "^2.3.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15"
+  }
+}
