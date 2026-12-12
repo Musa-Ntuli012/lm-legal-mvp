@@ -13,9 +13,12 @@
     "seed:demo": "cross-env SEED_DEMO_DATA=true tsx server/seed.ts",
     "bootstrap:owner": "tsx server/bootstrap-owner.ts",
     "preflight:production": "tsx server/preflight.ts",
-    "test": "tsx --test server/task-policy.test.ts server/email-templates.test.ts server/submission-format.test.ts server/preflight.test.ts server/mfa.test.ts server/session-policy.test.ts server/notification-policy.test.ts",
+    "test": "tsx --test server/task-policy.test.ts server/email-templates.test.ts server/submission-format.test.ts server/preflight.test.ts server/mfa.test.ts server/session-policy.test.ts server/notification-policy.test.ts server/migration-utils.test.ts",
     "test:integration": "cross-env NODE_ENV=test tsx --test server/api.integration.test.ts",
+    "test:integration:test": "cross-env DOTENV_CONFIG_PATH=.env.test NODE_ENV=test tsx --test server/api.integration.test.ts",
     "db:migrate": "tsx server/migrate.ts",
+    "db:migrate:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx server/migrate.ts",
+    "prepare:test-env": "node scripts/prepare-test-env.mjs",
     "build": "tsc -b && vite build",
     "check": "tsc -b && tsc -p tsconfig.server.json --noEmit"
   },

@@ -32,38 +32,32 @@ CREATE DATABASE lm_legal_test;
 
 Use the connection string for that database in the next step. The integration test guard requires `NODE_ENV=test`, a local database host by default, and a database name containing `test`. It refuses remote databases unless an additional override is explicitly set; do not use that override for ordinary testing.
 
-## 3. Set temporary test-only environment values
+## 3. Set test-only values once in a separate env file
 
-Set `DATABASE_URL` to the disposable database. Generate fresh random values for `SESSION_SECRET` and `EMAIL_TOKEN_ENCRYPTION_KEY`. These are test-only and should not be committed or sent in chat.
+The ZIP includes `.env.test.example`. Copy it to `.env.test` and set `DATABASE_URL` to your disposable local test database. The real `.env.test` file is git-ignored; never commit or send it.
 
-macOS/Linux shell example:
+macOS/Linux:
 
 ```sh
-export NODE_ENV=test
-export DATABASE_URL='postgresql://postgres:YOUR_LOCAL_PASSWORD@localhost:5432/lm_legal_test'
-export SESSION_SECRET="$(openssl rand -hex 32)"
-export EMAIL_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
-export PG_POOL_MAX=3
+cp .env.test.example .env.test
+# Edit DATABASE_URL if your local PostgreSQL credentials differ from the example.
+npm run prepare:test-env
 ```
 
-PowerShell example:
+PowerShell:
 
 ```powershell
-$env:NODE_ENV = 'test'
-$env:DATABASE_URL = 'postgresql://postgres:YOUR_LOCAL_PASSWORD@localhost:5432/lm_legal_test'
-$env:SESSION_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-$env:EMAIL_TOKEN_ENCRYPTION_KEY = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-$env:PG_POOL_MAX = '3'
+Copy-Item .env.test.example .env.test
+# Edit DATABASE_URL in .env.test if your local PostgreSQL credentials differ.
+npm run prepare:test-env
 ```
 
-Replace only the local database username/password in your own terminal. Do not paste connection strings or secrets into the issue/chat.
+`prepare:test-env` verifies that the database URL is local and has a distinct `test` name, then generates fresh 32-byte `SESSION_SECRET` and `EMAIL_TOKEN_ENCRYPTION_KEY` values directly into the ignored `.env.test` file. It does not print the secret values. The migration/test scripts load `.env.test` automatically, so no per-terminal environment exports are needed.
 
 ## 4. Apply the migrations
 
-From the project folder, run:
-
 ```sh
-npm run db:migrate
+npm run db:migrate:test
 ```
 
 Expected: each versioned migration reports `Applied: ...`; if it says already applied, verify that this is the intended fresh test database before continuing.
@@ -71,7 +65,7 @@ Expected: each versioned migration reports `Applied: ...`; if it says already ap
 ## 5. Run PostgreSQL API integration tests
 
 ```sh
-npm run test:integration
+npm run test:integration:test
 ```
 
 The suite truncates application tables in `lm_legal_test`, seeds temporary test accounts, and exercises API behavior including data-export request limits, download ownership/expiry, admin privacy queue visibility, and deletion-request status transitions. Expected: the integration test reports pass with no failures. It checks the exported file and encrypted email-outbox record; it does not deliver real email.
