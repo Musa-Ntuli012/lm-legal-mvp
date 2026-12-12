@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeMemberNotice,makeOrderNotice} from '../src/notification-policy.js';
+const base={id:'submission-1',task_id:'task-1',submitted_at:null,updated_at:'2026-12-11T10:00:00.000Z',task_title:'Practical matter'};
+test('released feedback creates a feedback link and uses release fallback timestamp',()=>{assert.deepEqual(makeMemberNotice({...base,status:'RELEASED'}),{id:'submission-1',title:'Feedback is ready',detail:'Practical matter',date:base.updated_at,action:'Feedback'})});
+test('submitted and in-review work create matter updates',()=>{for(const status of ['SUBMITTED','IN_REVIEW'])assert.equal(makeMemberNotice({...base,status})?.action,'My matters')});
+test('order events link to membership and show current payment state',()=>{const order={id:'order-2',payment_reference:'LMTEST42',plan_months:6,created_at:'2026-12-10T09:00:00.000Z',updated_at:'2026-12-11T10:00:00.000Z',proof_received_at:null};assert.equal(makeOrderNotice({...order,status:'AWAITING_PROOF'})?.action,'Membership');assert.match(makeOrderNotice({...order,status:'AWAITING_PROOF'})?.detail||'',/LMTEST42/);assert.equal(makeOrderNotice({...order,status:'VERIFIED'})?.title,'Payment verified');assert.equal(makeOrderNotice({...order,status:'REJECTED'})?.title,'Payment needs attention')});
+test('provisional order notice uses proof receipt time',()=>{const order={id:'order-3',status:'PROVISIONAL',payment_reference:'LMXYZ',plan_months:12,created_at:'2026-12-10T09:00:00.000Z',updated_at:'2026-12-11T10:00:00.000Z',proof_received_at:'2026-12-11T09:30:00.000Z'};assert.equal(makeOrderNotice(order)?.date,order.proof_received_at)});
+test('draft notices use last-updated date and unrelated states are omitted',()=>{assert.equal(makeMemberNotice({...base,status:'DRAFT'})?.date,base.updated_at);assert.equal(makeMemberNotice({...base,status:'MARKED'}),null)});

@@ -6,13 +6,13 @@ This app uses **Express + PostgreSQL** behind same-origin `/api` routes. Supabas
 
 1. Create a Supabase project. Choose a region suitable for your users and data-residency commitments.
 2. In **Project Settings → Database**, copy the connection string for the **Transaction pooler** for Vercel runtime (`DATABASE_URL`). Use the pooler hostname, port, username, password, and database shown for your project. Encode special characters in the password as URL-encoded characters. If your provider requires TLS without exposing a CA certificate, set `DATABASE_SSL=require`; otherwise keep certificate verification enabled and validate the pooler's TLS settings.
-3. Apply the schema once from a trusted machine with `psql` or the Supabase SQL editor:
+3. Apply the schema from a trusted machine with the cross-platform Node migration runner (this also records the applied version):
 
    ```sh
-   DATABASE_URL='your-migration-connection-string' npm run db:migrate
+   npm run db:migrate
    ```
 
-   For migrations, use the direct database connection where available. Do not run schema DDL from a Vercel function. The migration is `supabase/migrations/202612110001_initial_schema.sql`.
+   Put the migration connection string in `.env` as `DATABASE_URL` (or set `$env:DATABASE_URL = '...'` in PowerShell). The runner applies all pending, versioned SQL files transactionally, records each applied file in `schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and does not require `psql`, so it also works on Windows. Use the same runner in every environment; do not reapply SQL manually after a version has been recorded. For migrations, use the direct database connection where available. Do not run schema DDL from a Vercel function. The migration is `supabase/migrations/202612110001_initial_schema.sql`.
 4. Create a **private** Supabase Storage bucket named `payment-proofs`, with a 4 MB maximum object size. Keep it private and do not add public read policies. The API accesses it with the service-role key only.
 5. In **Project Settings → API**, copy the project URL and the `service_role` secret. Put these only in Vercel server environment variables. Never use the service-role key in frontend code or a `VITE_` variable.
 6. Keep database network access and database credentials restricted. Backups and PITR depend on the Supabase plan; enable and test them before any real member data is stored.
@@ -27,9 +27,27 @@ This app uses **Express + PostgreSQL** behind same-origin `/api` routes. Supabas
    unset BOOTSTRAP_OWNER_PASSWORD
    ```
 
+   PowerShell 5.1 alternative (type the password into a hidden secure prompt; the database URL can be loaded from `.env` or set in the current shell):
+
+   ```powershell
+   $env:BOOTSTRAP_OWNER_NAME = 'LM Legal Owner'
+   $env:BOOTSTRAP_OWNER_EMAIL = 'owner@your-domain'
+   $secure = Read-Host 'Owner password' -AsSecureString
+   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+   try {
+     $env:BOOTSTRAP_OWNER_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+     npm run bootstrap:owner
+   } finally {
+     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+     Remove-Item Env:BOOTSTRAP_OWNER_PASSWORD -ErrorAction SilentlyContinue
+     Remove-Item Env:BOOTSTRAP_OWNER_NAME, Env:BOOTSTRAP_OWNER_EMAIL -ErrorAction SilentlyContinue
+     $secure.Dispose()
+   }
+   ```
+
    Confirm the owner can sign in and then remove the temporary environment values. Bootstrap is disabled once any OWNER exists.
 
-Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by default). Sessions and login/proof-upload rate-limit counters are stored in migrated PostgreSQL tables; rate limiting does not rely on per-instance memory. Expired rate-limit buckets are pruned by the scheduled maintenance request. Do not point Vercel at a local Supabase address.
+Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by default). Sessions and per-action login, registration, token, password-reset, and proof-upload rate-limit counters are stored in migrated PostgreSQL tables; rate limiting does not rely on per-instance memory. Authenticated sessions have an 8-hour absolute lifetime; staff sessions also expire after 30 minutes of inactivity, even though the browser cookie is refreshed during active use. Admins can assign active, verified Marker accounts to each task; Marker queues, task details, submission lists, and marking writes are all scoped to those assignments. Admin/Owner roles retain oversight access. Expired rate-limit buckets are pruned by the scheduled maintenance request. Do not point Vercel at a local Supabase address.
 
 ## 2. Vercel
 
@@ -43,11 +61,13 @@ Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by 
    - `SESSION_SECRET` = at least 32 random characters, unique per environment (`openssl rand -base64 48`)
    - `PUBLIC_APP_URL` = the canonical HTTPS URL for this environment
    - `EMAIL_TOKEN_ENCRYPTION_KEY` = 32 random bytes as 64 hex characters (`openssl rand -hex 32`); keep it stable for the lifetime of queued email messages
+   - `MFA_SECRET_ENCRYPTION_KEY` = a separate 32-byte hex key for encrypting staff TOTP seeds. Store and back it up securely; rotation requires a planned MFA-secret re-encryption procedure.
    - `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_PROOF_BUCKET=payment-proofs`, and `PAYMENT_STORAGE_PROVIDER=supabase`
    - `MALWARE_SCAN_URL` and `MALWARE_SCAN_TOKEN` for the private scanner service (see section 5)
    - `CRON_SECRET` = a strong random bearer secret for the scheduled reminder endpoint (set the same Vercel Cron secret so scheduled calls send `Authorization: Bearer <secret>`)
    - `BANK_ACCOUNT_NAME`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_BRANCH_CODE`, `BANK_ACCOUNT_TYPE`
+   - `LEGAL_DOCUMENTS_APPROVED=true`, `TERMS_VERSION`, and `PRIVACY_VERSION` only after an authorised South African legal adviser and Information Officer approve the exact published text. The app blocks production registration while approval is false or versions remain marked as draft.
 
    Do not define `VITE_` variables for any secret. Frontend variables are embedded in the browser bundle.
 4. Set the custom domain and TLS in Vercel, set `PUBLIC_APP_URL` to that HTTPS origin, redeploy, then test `/login`, `/api/health`, and the browser Network panel. Vercel Preview deployments need their own `PUBLIC_APP_URL` if you want verification/reset links to return to the Preview deployment.
@@ -56,12 +76,18 @@ Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by 
 
 The current local filesystem proof adapter is for development only. Vercel's filesystem is ephemeral; production must use the Supabase private Storage adapter and the private malware scanner. A proof upload intentionally fails closed when scanning or storage is not configured.
 
+### Staff MFA operations
+
+In production, Marker, Admin, and Owner sign-ins must complete TOTP MFA setup or verification before the API grants an authenticated staff session. Setup and login challenges expire after 10 minutes; MFA setup, confirmation, and login verification share a persistent limit of five requests per client IP per 15-minute window. TOTP seeds are encrypted at rest with `MFA_SECRET_ENCRYPTION_KEY`; recovery codes are shown once at setup and only their keyed hashes are stored. Staff must store recovery codes in an approved password manager or equivalent secure location. A recovery code is consumed on successful use.
+
+Before launch, test setup, sign-out/sign-in verification, invalid and expired challenges, recovery-code single use, and staff reset using test accounts. An Owner can reset MFA for a Marker or Admin via the owner-only `/api/admin/members/:id/mfa/reset` endpoint; this invalidates that staff member's sessions and requires MFA enrollment at their next login. Record the reset in the security incident/access log and verify the staff member's identity through a separate trusted channel. Do not reset the Owner account through this endpoint. Back up the MFA encryption key separately from the database; losing it makes enrolled authenticator seeds unrecoverable and requires staff MFA resets.
+
 ## 3. Brevo SMTP
 
 1. Verify the sending domain in Brevo and publish its requested SPF/DKIM DNS records. Set a monitored sender such as `LM Legal <no-reply@your-domain>` as `EMAIL_FROM`.
 2. Create a Brevo SMTP key in the Brevo SMTP settings. `SMTP_USER` is the SMTP login shown by Brevo; `SMTP_PASSWORD` is the generated SMTP key. Do not substitute a Brevo API key unless you deliberately implement the API transport.
 3. Use host `smtp-relay.brevo.com`, port `587`, and STARTTLS (`SMTP_SECURE=false`). The transport upgrades to TLS; port 465 would instead use `SMTP_SECURE=true`.
-4. Configure the same variables for the Vercel API and the outbox worker. The worker is a long-running process and should **not** be run as an infinite loop inside a Vercel serverless function. It requeues sends stuck in `SENDING` for over ten minutes; SMTP delivery is at-least-once, so a crash after SMTP acceptance but before the `SENT` update can produce a duplicate. Deploy it as a scheduled/always-on worker (or convert it to a scheduled batch) with the same Supabase database and Brevo credentials. `vercel.json` schedules `/api/cron/task-reminders` daily at 09:00 UTC; configure Vercel Cron to send the `CRON_SECRET` bearer token. The endpoint queues one deduplicated reminder per eligible member/task/due date when the deadline is within 36 hours; it does not send email directly.
+4. Configure the same variables for the Vercel API and the outbox worker. The worker is a long-running process and should **not** be run as an infinite loop inside a Vercel serverless function. It requeues sends stuck in `SENDING` for over ten minutes; SMTP delivery is at-least-once, so a crash after SMTP acceptance but before the `SENT` update can produce a duplicate. Deploy it as a scheduled/always-on worker (or convert it to a scheduled batch) with the same Supabase database and Brevo credentials. `vercel.json` schedules `/api/cron/task-reminders` daily at 09:00 UTC and `/api/cron/audit-integrity` daily at 10:00 UTC; configure Vercel Cron with `CRON_SECRET` so scheduled requests are authenticated. The reminder endpoint queues one deduplicated notification per eligible member/task/due date when the deadline is within 36 hours; it does not send email directly. Audit events are hash-chained and append-only at the database trigger layer; the daily check verifies the full chain and returns HTTP 503 plus a security log if integrity fails. Route/cron logs must be monitored and alerts configured in the hosting platform.
 5. Verify authentication emails, reset links, delivery, spam placement, and bounce handling using test addresses before enabling real registration.
 
 ## 4. Email templates
@@ -91,7 +117,16 @@ npm run dev:api
 npm run dev
 ```
 
-The Vite dev server proxies `/api` to port 3001. To test SMTP delivery, run `npm run dev:email` with a local/dev Brevo configuration. The API requires a reachable Postgres database. `npm run test:integration` is destructive and now refuses to run unless `NODE_ENV=test` and the database name contains a distinct `test` segment (for example `lm_legal_test`); use only an empty, disposable database, never a shared or production database. It truncates the test schema as part of setup. For local proof upload, run an authenticated ClamAV daemon and configure `CLAMD_HOST`, `CLAMD_PORT`, and an external private `PAYMENT_PROOF_DIR`; this filesystem mode is not a production Vercel setup.
+The Vite dev server proxies `/api` to port 3001. To test SMTP delivery, run `npm run dev:email` with a local/dev Brevo configuration. The API requires a reachable Postgres database. For integration tests, create a separate empty database such as `lm_legal_test`, apply the migration, then run the suite. PowerShell example:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://postgres:password@localhost:5432/lm_legal_test'
+npm run db:migrate
+npm run test:integration
+Remove-Item Env:DATABASE_URL
+```
+
+`npm run test:integration` sets `NODE_ENV=test` portably and is destructive: it truncates its target test schema. It requires the database name to contain a distinct `test` segment and, by default, a local host. For a verified remote disposable test database only, additionally set `ALLOW_REMOTE_TEST_DATABASE=YES`. Use only an empty, disposable database, never a shared or production database. For local proof upload, run an authenticated ClamAV daemon and configure `CLAMD_HOST`, `CLAMD_PORT`, and an external private `PAYMENT_PROOF_DIR`; this filesystem mode is not a production Vercel setup.
 
 ## 8. Known deployment gate
 

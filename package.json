@@ -3,19 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.19.0 <23" },
+  "engines": {
+    "node": ">=20.19.0 <25"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "dev:api": "tsx watch server/index.ts",
     "dev:email": "tsx watch server/email-worker.ts",
-    "seed:demo": "tsx server/seed.ts",
+    "seed:demo": "cross-env SEED_DEMO_DATA=true tsx server/seed.ts",
     "bootstrap:owner": "tsx server/bootstrap-owner.ts",
-    "preflight:production": "RUN_PREFLIGHT=1 tsx server/preflight.ts", 
-    "test": "tsx --test server/task-policy.test.ts server/email-templates.test.ts server/submission-format.test.ts server/preflight.test.ts",
-    "test:integration": "tsx --test server/api.integration.test.ts",
-    "db:migrate": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/migrations/202612110001_initial_schema.sql", 
+    "preflight:production": "tsx server/preflight.ts",
+    "test": "tsx --test server/task-policy.test.ts server/email-templates.test.ts server/submission-format.test.ts server/preflight.test.ts server/mfa.test.ts server/session-policy.test.ts server/notification-policy.test.ts",
+    "test:integration": "cross-env NODE_ENV=test tsx --test server/api.integration.test.ts",
+    "db:migrate": "tsx server/migrate.ts",
     "build": "tsc -b && vite build",
-    "check": "tsc -b && tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --strict --skipLibCheck --ignoreConfig server/*.ts api/*.ts"
+    "check": "tsc -b && tsc -p tsconfig.server.json --noEmit"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
@@ -46,6 +48,11 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "cross-env": "^10.1.0",
     "tsx": "^4.23.15"
+  },
+  "allowScripts": {
+    "argon2@0.45.2": true,
+    "esbuild@0.28.2": true
   }
 }

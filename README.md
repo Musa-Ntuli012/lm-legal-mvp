@@ -4,11 +4,13 @@ A greenfield implementation of the LM Legal Phase 1 pilot, built against the sup
 
 ## What is included
 
-- Member-facing account, membership, practical-task, submission, feedback, progress, and account-privacy flows.
-- Six-stage practical workflow, seven-block task authoring, scheduled publication, typed response fields, autosave/final submission, late tracking, human marking, rubric scoring, and controlled model-answer/feedback release.
+- Member-facing account, membership, practical-task, submission, feedback, progress, and account-privacy flows, including queued data-export request/history/download links and deletion requests. Account privacy paths remain pending database/browser and operator/legal verification. Student work views carry a persistent simulated-work and no-real-client-data notice.
+- Six-stage practical workflow, seven-block task authoring, scheduled publication, typed response fields, autosave/final submission, late tracking, task-level marker assignment, assignment-scoped marker queues/access with pseudonymous learner labels, human marking with a server-recorded elapsed review timer, rubric scoring, and controlled model-answer/feedback release.
 - Manual EFT orders and proof review, private proof storage adapter, malware-scanning integration, provisional access, and audited verification/rejection.
-- Session-based authentication, email verification and password reset, Argon2id password hashes, CSRF checks, PostgreSQL-backed sessions and rate limits, owner-managed staff roles, audit events, and encrypted transactional email outbox.
+- Session-based authentication, email verification and password reset, Argon2id password hashes, CSRF checks, PostgreSQL-backed sessions and rate limits, owner-managed staff roles, append-only hash-chained audit events with a scheduled integrity check, and encrypted transactional email outbox.
 - Owner bootstrap CLI, membership-plan administration, member/staff directory, privacy-request queue, scheduled reminders, and a production-configuration preflight.
+- Registration collects first/last name, degree, year, and institution; required Terms and Privacy consent is version-stamped. Public Privacy, Terms, Cookies, Contact, and pricing pages use responsive navigation and a persistent System/Light/Dark preference. Policy text remains draft pending operator and South African legal review; production registration/order creation remains blocked until approved policy versions are configured.
+- Account password change and reset revoke existing and pending MFA sessions, write audit events, and queue a security notification. Integration assertions cover successful/invalid password changes and reset session revocation; they require the disposable PostgreSQL test database to run.
 - Vite/React/TypeScript frontend, Express API, PostgreSQL/Supabase schema, Vercel handlers/config, private ClamAV gateway, GitHub Actions CI, and Dependabot configuration.
 
 Tutoring, events, career hub, and automated/AI feedback are intentionally outside this MVP.
@@ -25,8 +27,8 @@ The repository does not contain configured provider credentials. Supabase, Verce
 
 ## Requirements
 
-- Node.js **22.x** (see `.nvmrc` and `package.json` engines).
-- npm version shipped with Node 22.
+- Node.js **22.x recommended**; Node 20.19 through 24 are supported by the package engine range. Vercel deployment guidance targets Node 22.x.
+- npm shipped with the selected Node version. The lockfile supports `npm ci`; `package.json` explicitly approves the reviewed `argon2` and `esbuild` install scripts required for the native password-hashing/build dependencies.
 - PostgreSQL for running the API, migrations, and integration tests.
 
 ## Local setup
@@ -42,14 +44,21 @@ Set `DATABASE_URL` to a local development PostgreSQL database and set `SESSION_S
 npm run db:migrate
 ```
 
-Run the API and frontend in separate terminals:
+### Important: the frontend preview is not the full MVP
+
+`npm run dev` starts **only the Vite frontend**. It is a UI preview, not a working full-stack app by itself. The MVP also needs the Express API, a migrated PostgreSQL database, and configured provider services. In local development, keep both processes running in separate terminals:
 
 ```sh
+# Terminal 1 — API (requires DATABASE_URL and SESSION_SECRET in .env)
 npm run dev:api
+
+# Terminal 2 — frontend; proxies /api to the API on port 3001
 npm run dev
 ```
 
-The Vite dev server proxies same-origin `/api` calls to the local API on port 3001. The email worker is separate (`npm run dev:email`) and requires SMTP configuration. Local filesystem proof storage is development-only; production requires the configured private storage and scanner services. Do not put real member, payment, or banking data in local/demo environments.
+Before starting them, configure a PostgreSQL database and run `npm run db:migrate`. If you use Supabase for local testing, point `DATABASE_URL` at a dedicated disposable **test/development** project, not production. Payment proof review, outgoing email, and scanning also need their respective external services/configuration; without those, those flows intentionally fail closed or remain unavailable. The complete hosted app is deployed through Vercel with the API functions plus Supabase and the required provider services; `npm run build` builds the frontend bundle only and does not launch the API or provision services.
+
+The email worker is separate (`npm run dev:email`) and requires SMTP configuration. Local filesystem proof storage is development-only; production requires the configured private storage and scanner services. Do not put real member, payment, or banking data in local/demo environments.
 
 ## First Owner and demo data
 
@@ -59,11 +68,13 @@ Create the first production Owner only from a trusted machine, using the one-tim
 npm run bootstrap:owner
 ```
 
-It requires a restricted `DATABASE_URL` and secure `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`, and `BOOTSTRAP_OWNER_PASSWORD` inputs. It refuses if an Owner already exists. Never expose these values in shell history or a committed file. The demo seed is for non-production use only:
+It requires a restricted `DATABASE_URL` and secure `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`, and `BOOTSTRAP_OWNER_PASSWORD` inputs. It refuses if an Owner already exists. Never expose these values in shell history or a committed file. In PowerShell, set the name and email with `$env:BOOTSTRAP_OWNER_NAME = '...'` and `$env:BOOTSTRAP_OWNER_EMAIL = '...'`; enter the password securely using the PowerShell example in [`docs/deployment.md`](docs/deployment.md), then run the command and clear the temporary environment values. The demo seed is for non-production use only:
 
 ```sh
-SEED_DEMO_DATA=true npm run seed:demo
+npm run seed:demo
 ```
+
+The npm script sets the explicit demo-only flag portably on Windows PowerShell, Command Prompt, macOS, and Linux. It still refuses to run with `NODE_ENV=production`.
 
 ## Checks and build
 
@@ -75,7 +86,7 @@ npm audit --audit-level=high  # dependency audit
 npm run preflight:production  # checks production environment settings; does not print values
 ```
 
-`npm run test:integration` runs a destructive API/database integration suite: it truncates the schema in its target database. It refuses to run unless `NODE_ENV=test` and the database name contains a distinct `test` segment (for example `lm_legal_test`). Use only an empty, disposable database; never point it at a shared or production database. PostgreSQL integration tests were not run as part of the latest local validation because no local server was available.
+`npm run test:integration` runs a destructive API/database integration suite: it truncates the schema in its target database. Follow the safe [ZIP test guide](docs/ZIP_TEST_GUIDE.md) for step-by-step local PostgreSQL setup, secret generation, migration, test, and cleanup. It requires `NODE_ENV=test`, a database name with a distinct `test` segment (for example `lm_legal_test`), and a local database host by default. For a verified remote disposable test database only, additionally set `ALLOW_REMOTE_TEST_DATABASE=YES`. Use only an empty, disposable database; never point it at a shared or production database. PostgreSQL integration tests were not run as part of the latest local validation because no local server was available.
 
 ## CI
 
@@ -83,7 +94,7 @@ npm run preflight:production  # checks production environment settings; does not
 
 ## Current readiness
 
-Latest local checks passed: TypeScript checks, 13 unit tests, production frontend build, and `npm audit --audit-level=high` (0 vulnerabilities). The PostgreSQL integration suite, live Supabase/Vercel/Brevo, SMTP delivery, private storage/scanner, production cookies/pooling, and operational backup/restore have **not** been verified here. MFA, formal privacy/retention and accessibility/security review, incident-response readiness, and reliable email-worker operations remain launch gates. Do not use real member or payment data until the deployment gates in [`docs/deployment.md`](docs/deployment.md) have been completed.
+Latest local checks passed: TypeScript checks, 26 unit tests, production frontend build, and `npm audit --audit-level=high` (0 vulnerabilities). The production preflight was run and correctly failed closed because deployment configuration is absent (database/session/app URL, encryption and cron secrets, SMTP, Supabase/private storage and malware scanner, bank instructions, and approved legal-document versions). No secret values were printed. The PostgreSQL integration suite, live Supabase/Vercel/Brevo, SMTP delivery, private storage/scanner, production cookies/pooling, and operational backup/restore have **not** been verified here. MFA database/end-to-end behavior, formal privacy/retention and accessibility/security review, incident-response readiness, and reliable email-worker operations remain launch gates. Do not use real member or payment data until the deployment gates in [`docs/deployment.md`](docs/deployment.md) have been completed.
 
 ## Handy project paths
 
