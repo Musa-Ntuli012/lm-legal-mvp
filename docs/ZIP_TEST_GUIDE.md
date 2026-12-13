@@ -104,6 +104,16 @@ The Vite server proxies `/api` to the API on port 3001. The API requires a reach
 3. Keep the test database isolated or drop it when finished (`dropdb -h localhost -U postgres lm_legal_test`, after confirming the database name carefully).
 4. Report pass/fail summaries and redacted error messages only. Do not share secret values.
 
+## S15 manual acceptance checklist (still required)
+
+Use a non-production deployment, synthetic member/operator accounts, and an SMTP sandbox or inbox controlled by the operator. Record pass/fail and redacted evidence only; do not share tokens, message bodies, or `.env` files.
+
+1. As the member, open Account → Download your data. Verify loading, no-request empty state, and request failure/retry state. Submit one request; confirm the reference and ready/history state are shown, the request is visible to the owner, and a second request is blocked with a clear cooldown.
+2. As the owner, open the privacy request queue and verify the export is scoped to the right synthetic member. Check request type, reference, status and timestamps; generate/retry only through the intended UI action.
+3. In the SMTP sandbox, confirm the ready notice arrives with the correct reference, canonical environment URL, seven-day availability wording, and no unnecessary personal data. Verify the corresponding outbox row reaches `SENT`; do not expose encrypted payloads or one-time URLs in shared logs.
+4. As the member, download while signed in; confirm JSON contains only the account's expected synthetic records, no password hashes/secrets, and a private/no-store response. Verify a different account cannot download it, and an expired request returns the expected expired state.
+5. Repeat at narrow mobile width and desktop; test keyboard focus, screen-reader announcement of success/error, offline request/download disabling, loading, empty, error, and rate-limited states. Record browser/device and any defects.
+
 ## Important status
 
-The export request and email queue are implemented, but a passing local unit/build run is not enough to close the S15 section. It still needs the disposable-PostgreSQL integration suite, confirmation of actual SMTP delivery in a safe test environment, and browser QA. The larger P0 release gates (approved Information Officer and legal/privacy process, deletion/retention procedure, production operations, security review, and payment/pilot decisions) also remain open.
+The export request and email queue are implemented, and the disposable-PostgreSQL integration suite has passed in the user's local Windows environment. Unit coverage also exercises bounded exponential email-worker retries and ensures provider messages are not persisted as error details. This does not close S15: actual SMTP delivery in a safe test environment and browser QA remain to be verified. The larger P0 release gates (approved Information Officer and legal/privacy process, deletion/retention procedure, production operations, security review, and payment/pilot decisions) also remain open.
