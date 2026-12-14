@@ -93,7 +93,7 @@ For each screen/variant in the specification and skeleton HTML:
 | M01 | `MembershipPage` creates order, shows reference/instructions, accepts proof | Partial; lifecycle states are embedded, not screen-specific |
 | M02 | `MembershipPage` proof-success notice | Partial; inline status, no dedicated receipt view |
 | M03 | `MembershipPage` provisional access notice | Partial; inline status, no dedicated waiting state |
-| M04 | Payment needs attention | Missing dedicated member state; `MembershipPage` only selects active `AWAITING_PROOF`, `PROVISIONAL`, or `PROOF_RECEIVED` orders for the order card; rejected/issue states remain in history without a resolution flow |
+| M04 | Payment needs attention | Partial: rejected orders remain in history and now expose the administrator review note, with safe generic contact-support fallback when no note exists. No resubmission/reconciliation flow is enabled because the backend only accepts proof for `AWAITING_PROOF`; a product/API contract is still needed for resolution. Browser acceptance pending |
 | M05 | `MembershipPage` plans/access | Present in broad form; compare inactive state to board |
 | S01 | `MemberOverview` | Present |
 | S02 | `MemberTasks` list | Present |
@@ -144,3 +144,44 @@ Registration, login, password-reset, and MFA flows handle their API 429 codes wi
 
 ### Sign-in paused view
 `/login?locked` and `/signin?locked` resolve to the paused state; `/signin` aliases login. The visible timer updates every second; a polite live-region update is made at entry and every ten seconds, with focus moved to the H1. Known-duration lockout disables or removes sign-in shortcuts; Reset password is the primary action, with a secondary return/wait action. A no-deadline direct lockout URL returns to sign-in rather than inventing a countdown; if throttling remains active, the server supplies the actual Retry-After on the next attempt. A known expired deadline displays the informational “You can sign in again” state. Browser/device/screen-reader acceptance is still outstanding.
+
+### Matter workflow reliability and focus handoff (source-level update)
+- `MemberTasks`, `MemberFeedback`, `MemberSubmissions`, and `MarkerWorkspace` ignore stale detail responses when a user changes selection or returns to their list before requests finish. Marker review timing is best-effort stopped when a detail request becomes stale.
+- Keyboard focus moves to the newly rendered matter/review/submission heading on selection and stage change, and returns to the original list button when exiting (with a queue-heading fallback when a refresh removes the marker row).
+- Source checks, all 49 automated tests, and production build pass. These interactions still require manual keyboard/screen-reader and browser verification; they do not satisfy the pending rendered/device acceptance.
+
+### Admin list/builder reliability (source-level update)
+- `AdminMembers` and `AdminAudit` ignore out-of-order search/filter responses; member role filtering retains the current search term. `AdminPrivacy` similarly guards overlapping refreshes.
+- `AdminTaskManager` blocks opening a new builder during an in-flight edit/save, separates marker-list errors from task errors, and guards marker retries against stale results. `AdminSettings` prevents refresh during a plan save.
+- These are state-management/interaction safeguards from source inspection, not rendered or browser acceptance. Manual admin-role, keyboard, and responsive review remains open.
+- `AdminMembers` search, role filter, and submit controls now stack full-width below 600px to reduce narrow-screen overflow risk; source-level change only, verify at 320px and 375px widths.
+- `AdminAudit` search/filter controls now reflow for narrow screens and the refresh icon control has an explicit accessible name. Verify visually at 320/375px and with a screen reader; source checks are not acceptance.
+- `AdminTaskManager` header actions now stack at narrow widths; `AdminAudit` filter controls reflow and refresh has an accessible name. Verify on small mobile widths and assistive technology; no visual acceptance is claimed.
+- Admin Members, Admin Payments, and Task Library row layouts now reflow below 600px: details and selectors avoid fixed-width overflow, and action controls remain touch-sized. This is CSS/source-level work; visually verify on actual narrow viewports and both themes.
+- Admin Task Builder focus now enters the editor heading on open and returns to its trigger on close/save. Confirm keyboard and screen-reader behavior manually; no browser acceptance is claimed.
+- `.review-btn`, `.icon-btn`, and `.filter-chip` controls in the authenticated workspace now have a 44px minimum target (icon buttons minimum width too), aligning with the screen-spec touch metric. Verify visual density, overlap, and focus rendering across breakpoints/themes.
+- Auth inline actions, sign-in footer actions, and Terms/Privacy consent links now meet a 44px minimum touch height. Verify mobile wrapping and focus presentation manually.
+- Account deletion request-status loads and Account Settings membership-order loads now ignore stale out-of-order replies. The legal/Information Officer approval gate for actual deletion remains unchanged. Verify retry behavior in browser; source validation only.
+- Account export history loads now apply only if they are the latest request; downloads are serialized to keep per-item busy feedback accurate. Test under slow network and repeated clicks in browser.
+- Admin Task Library Refresh is now unavailable during task save/publish/assignment operations to avoid overlapping list snapshots; confirm in the browser with slow API responses.
+- Admin Privacy request buttons now serialize updates while a request is busy, avoiding overlapping actions under a single busy-state model. Verify with rapid clicks in browser.
+- Account profile editing now reuses the fixed five study-year options from registration and surfaces an existing nonstandard value as a preserved current option, avoiding destructive migration. Verify legacy-value selection and mobile rendering.
+- Auth email/password inputs explicitly disable autocapitalization and autocorrection; email spellcheck is disabled. Verify mobile keyboard behavior across target browsers.
+- Member Tasks refresh and Member Notifications fetches now apply only the latest concurrent response. Browser/slow-network response-order checks remain required.
+- Member Feedback and Member Submissions list fetches now use latest-request guards; verify retries and delayed response ordering in browser.
+- Added latest-request guards for Admin Payments, Admin Overview, and Admin Settings data reloads; Admin Members and Admin Audit already guard search/filter loads. Verify stale response handling in browser under throttled network.
+- Admin Task Library task reloads and Marker Workspace marking-queue reloads now apply latest-request results only; Admin Privacy request list already used a sequence guard. Verify with rapid refresh and delayed server responses.
+- Payment proof download has explicit loading feedback and duplicate-click protection distinct from review-save state; verify authenticated download and error recovery in browser.
+- Added a member-facing refresh action for pending/in-review account-deletion status so officer updates can be checked in place. The legal approval gate remains unchanged; verify loading/focus transitions and status updates in browser.
+- Member Tasks now serializes explicit save/submit behind an in-flight autosave so delayed draft writes cannot arrive after the final submit. Verify with network throttling while editing and submitting.
+- Autosave requests are serialized as well as awaited by explicit final saves/submissions, avoiding out-of-order persistence during prolonged network latency.
+- Privacy and payment admin list refresh controls now disable during their in-flight row mutation/download operations to avoid disrupting active workflows; verify by rapid clicks in browser.
+- Account deletion status refresh control is disabled while offline, avoiding a knowingly failing request; confirm online/offline transitions and accessible status feedback in browser.
+- Generated account export downloads now use an attached temporary anchor before click; verify download completion and URL cleanup across supported desktop/mobile browsers.
+- Account Password credential fields now disable autocapitalization, autocorrection, and spellcheck to avoid mobile keyboard alterations; verify keyboard/password-manager behavior on target devices.
+- Admin Members directory controls now prevent refresh/filter changes during role/status mutations; validate role changes and directory refresh under slow responses.
+- Muted status pills now map to the muted text token rather than brass, distinct from warning/success/info pill semantics. Review contrast in both themes and on all surfaces before acceptance.
+- Global `prefers-reduced-motion: reduce` rule now disables CSS animations in addition to transitions/smooth scrolling, including the public pricing skeleton pulse; verify all routes in OS reduced-motion mode.
+- Account Password form now has accessible independent show/hide toggles for all three password inputs; verify toggle names, focus retention, and masking behavior manually.
+- Account Password form reports and prevents an unchanged password before sending a request; server-side password/session policy remains unchanged.
+- Added a clearly labeled local-only member membership simulation in Account. It is exposed only in Vite dev when the API is run through `npm run dev:api`; server routes require `NODE_ENV=development` plus `ENABLE_DEV_MEMBERSHIP_SIMULATION=true`, set a session-only flag, and bypass only practical-access middleware. No payment/order/entitlement records are written. Production output omits the control and server middleware cannot honor the flag in production. End-to-end local verification remains pending.

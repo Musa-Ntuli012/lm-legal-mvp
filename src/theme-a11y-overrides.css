@@ -52,10 +52,42 @@
 .app .status-pill.gold-pill{color:var(--warning);background:transparent;border:1px solid currentColor}
 .app .status-pill.green-pill{color:var(--success);background:transparent;border:1px solid currentColor}
 .app .status-pill.blue-pill{color:var(--info);background:transparent;border:1px solid currentColor}
-.app .status-pill.muted-pill{color:var(--brass);background:transparent;border:1px solid currentColor}
+.app .status-pill.muted-pill{color:var(--text-muted);background:transparent;border:1px solid currentColor}
 .app .admin-panel,.app .feedback-card,.app .progress-card{border-radius:16px}
+.payment-review-note{margin:4px 0 0;padding:9px 11px;border-inline-start:3px solid var(--error);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--error) 8%,var(--surface));color:var(--text);font-size:12px;line-height:1.55}
+.payment-review-note b{color:var(--error)}
 @media(max-width:767px){
  .app .page-heading h1{font-size:26px}
  .app .subheading{font-size:15px}
  .app .button{min-height:48px;font-size:15px}
 }
+.admin-member-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;margin-bottom:18px}
+.admin-member-search-form .search{width:auto;min-width:0}
+@media(max-width:600px){.admin-member-search-form{grid-template-columns:minmax(0,1fr);gap:8px}.admin-member-search-form .search,.admin-member-search-form select,.admin-member-search-form>button{width:100%;min-height:44px}.admin-member-search-form>.button{justify-content:center}}
+.admin-audit-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;margin-bottom:18px}
+.admin-audit-search-form .search{width:auto;min-width:0}
+@media(max-width:600px){.admin-audit-search-form{grid-template-columns:minmax(0,1fr) auto}.admin-audit-search-form .search{grid-column:1/-1;width:100%}.admin-audit-search-form>.button{min-height:44px}.admin-audit-search-form>.button.primary{width:100%}}
+.admin-task-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:600px){.admin-task-page-heading{flex-direction:column;align-items:stretch}.admin-task-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}.admin-task-actions>*{width:100%;justify-content:center}}
+@media(max-width:600px){
+ .admin-member-row{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;gap:8px}
+ .admin-member-row>.avatar{grid-column:1;grid-row:1}
+ .admin-member-row>.task-info{grid-column:2;min-width:0;overflow-wrap:anywhere}
+ .admin-member-row>.status-pill{grid-column:2;justify-self:start}
+ .admin-member-row>select,.admin-member-row>.review-btn{grid-column:1/-1;width:100%;min-height:44px}
+ .admin-payment-row{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px}
+ .admin-payment-row>.avatar{grid-column:1;grid-row:1}
+ .admin-payment-row>div:nth-child(2){grid-column:2;min-width:0;overflow-wrap:anywhere}
+ .admin-payment-row>.status-pill,.admin-payment-row>.review-btn{grid-column:1/-1;justify-self:stretch;min-height:44px;justify-content:center}
+ .admin-task-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .admin-task-row>.task-info{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+ .admin-task-row>.task-info>select{width:100%;max-width:none!important}
+ .admin-task-row>.status-pill{grid-column:1/-1;justify-self:start}
+ .admin-task-row>.review-btn{min-height:44px;justify-content:center}
+}
+/* Keep compact action, icon, and filter controls at the spec's 44px touch minimum. */
+.app .review-btn,.app .icon-btn,.app .filter-chip{min-height:44px}
+.app .icon-btn{min-width:44px}
+.auth-overlay .auth-inline,.auth-overlay .auth-foot button,.auth-overlay .auth-consents button{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.auth-overlay .auth-foot button{padding-inline:8px}
+.auth-overlay .auth-consents button{padding-inline:2px}

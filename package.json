@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "dev:api": "tsx watch server/index.ts",
+    "dev:api": "cross-env NODE_ENV=development ENABLE_DEV_MEMBERSHIP_SIMULATION=true tsx watch server/index.ts",
     "dev:email": "tsx watch server/email-worker.ts",
     "seed:demo": "cross-env SEED_DEMO_DATA=true tsx server/seed.ts",
     "bootstrap:owner": "tsx server/bootstrap-owner.ts",
