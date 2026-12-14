@@ -1,0 +1,61 @@
+/* Theme-aware surfaces and state colours for the legacy skeleton UI. */
+/* Bind legacy workspace variable names to the approved screen-spec palette.
+   Component-specific hard-coded colours are migrated separately so deliberate
+   illustrations and state distinctions are not flattened by a broad override. */
+.app{--bg:var(--canvas);--surface:var(--raised);--text:var(--ink);--muted:var(--text-muted);--line:var(--hairline);--teal:var(--primary);--gold:var(--brass);color-scheme:light}
+.app.dark{color-scheme:dark}
+.app-state.dark{color-scheme:dark;--canvas:#0B1017;--raised:#111823;--sunken:#172130;--ink:#ECE7DB;--text-secondary:#B4B0A4;--text-muted:#8E8B80;--brass:#C8A56A;--primary:#C8A56A;--on-primary:#0B1017;--control-border:#6F7886;--hairline:rgba(236,231,219,.10);--error:#F08A8A;--success:#6CCBA0;--warning:#E3B35A;--info:#8FB8E8;--bg:var(--canvas);--surface:var(--raised);--text:var(--ink);--muted:var(--text-muted);--line:var(--hairline);--teal:var(--primary);--gold:var(--brass)}
+.legal-page{background:var(--surface);color:var(--text);border-color:var(--line)}
+.legal-page h2{color:var(--teal)}
+.legal-page p{color:var(--muted)}
+.legal-draft{border-color:var(--warning);background:color-mix(in srgb,var(--surface),var(--warning) 10%);color:var(--text)}
+.legal-draft p{color:var(--text)}
+.status-pill.gold-pill{background:color-mix(in srgb,var(--surface),var(--warning) 14%);color:var(--warning)}
+.status-pill.green-pill{background:color-mix(in srgb,var(--surface),var(--success) 14%);color:var(--success)}
+.status-pill.blue-pill{background:color-mix(in srgb,var(--surface),var(--info) 14%);color:var(--info)}
+.status-pill.muted-pill{background:color-mix(in srgb,var(--surface),var(--text-muted) 8%);color:var(--text-muted)}
+.membership-alert.error{border:1px solid var(--error);background:color-mix(in srgb,var(--surface),var(--error) 10%);color:var(--error)}
+.membership-alert.success,.provisional-note{border:1px solid var(--success);background:color-mix(in srgb,var(--surface),var(--success) 10%);color:var(--success)}
+.auth-error{background:color-mix(in srgb,var(--surface),var(--error) 10%);color:var(--error)}
+.auth-note,.auth-success{background:color-mix(in srgb,var(--surface),var(--success) 10%);color:var(--success)}
+.auth-card input,.form-label input,.form-label select,.form-label textarea,.rubric-row select{border-color:var(--control-border)}
+.dark .legal-draft{color:var(--text)}
+.dark .membership-secure{color:var(--success)}
+.dark .auth-error,.dark .membership-alert.error{color:var(--error)}
+.dark .auth-note,.dark .membership-alert.success,.dark .provisional-note{color:var(--success)}
+.app .text-link,.app .content footer button{color:var(--brass)}
+.app .stat-icon,.app .task-icon{background:color-mix(in srgb,var(--surface),var(--primary) 9%);color:var(--primary)}
+.app .stat-icon.gold{background:color-mix(in srgb,var(--surface),var(--brass) 12%);color:var(--brass)}
+.app .stat-icon.green{background:color-mix(in srgb,var(--surface),var(--success) 12%);color:var(--success)}
+.app .stat-icon.lilac{background:color-mix(in srgb,var(--surface),var(--info) 12%);color:var(--info)}
+.app .row-progress,.app .progress-track{background:var(--sunken)}
+.app .row-progress span,.app .progress-track i{background:var(--brass)}
+.role-switch button.chosen,.filter-chip.selected{background:color-mix(in srgb,var(--surface),var(--primary) 8%);color:var(--ink);border-color:var(--hairline)}
+.dark .role-switch button.chosen,.dark .filter-chip.selected{background:color-mix(in srgb,var(--surface),var(--primary) 16%);color:var(--ink);border-color:var(--hairline)}
+.app .task-row:hover{background:color-mix(in srgb,var(--surface),var(--primary) 7%)}
+.app .success-icon{background:color-mix(in srgb,var(--surface),var(--success) 14%);color:var(--success)}
+.app .builder-blocks span{border-color:var(--control-border);color:var(--text-secondary)}
+.app .search{color:var(--text-muted)}
+.app .provisional-access-banner{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:0;border-top:1px solid var(--warning);border-bottom:1px solid var(--warning);background:var(--raised);color:var(--ink);font:400 15px/1.5 var(--font-sans)}
+.app .provisional-access-banner svg{flex:none;color:var(--warning)}
+.app .provisional-access-banner p{margin:0}
+.app .provisional-access-banner b{color:var(--warning)}
+/* Core workspace type and control metrics from the screen specification. */
+.app .page-heading h1{font:700 34px/1.1 var(--font-sans);letter-spacing:-.03em;color:var(--ink)}
+.app .subheading{font:400 17px/1.5 var(--font-sans);color:var(--text-secondary)}
+.app .form-label{font:600 14px/1.4 var(--font-sans);letter-spacing:0;color:var(--text-secondary)}
+.app .form-label input,.app .form-label select,.app .form-label textarea,.app .rubric-row select{font:400 16px/1.4 var(--font-sans);border-color:var(--control-border);border-radius:12px}
+.app .button{min-height:44px;height:auto;border-radius:12px;padding:10px 20px;font:600 16px/1 var(--font-sans)}
+.app .button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.app .button.secondary{border-color:var(--control-border)}
+/* The screen spec uses outlined status pills; map status classes to semantic tokens. */
+.app .status-pill.gold-pill{color:var(--warning);background:transparent;border:1px solid currentColor}
+.app .status-pill.green-pill{color:var(--success);background:transparent;border:1px solid currentColor}
+.app .status-pill.blue-pill{color:var(--info);background:transparent;border:1px solid currentColor}
+.app .status-pill.muted-pill{color:var(--brass);background:transparent;border:1px solid currentColor}
+.app .admin-panel,.app .feedback-card,.app .progress-card{border-radius:16px}
+@media(max-width:767px){
+ .app .page-heading h1{font-size:26px}
+ .app .subheading{font-size:15px}
+ .app .button{min-height:48px;font-size:15px}
+}
