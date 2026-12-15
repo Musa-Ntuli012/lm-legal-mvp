@@ -58,7 +58,13 @@ npm run dev
 
 Before starting them, configure a PostgreSQL database and run `npm run db:migrate`. If you use Supabase for local testing, point `DATABASE_URL` at a dedicated disposable **test/development** project, not production. Payment proof review, outgoing email, and scanning also need their respective external services/configuration; without those, those flows intentionally fail closed or remain unavailable. The complete hosted app is deployed through Vercel with the API functions plus Supabase and the required provider services; `npm run build` builds the frontend bundle only and does not launch the API or provision services.
 
-The email worker is separate (`npm run dev:email`) and requires SMTP configuration. Local filesystem proof storage is development-only; production requires the configured private storage and scanner services. Do not put real member, payment, or banking data in local/demo environments.
+The email worker is separate from the API and frontend. To run it locally, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `PUBLIC_APP_URL` in `.env` (see [`.env.example`](.env.example)), then start it in another terminal:
+
+```sh
+npm run dev:email
+```
+
+It polls and sends queued transactional email; it does not create SMTP credentials or send a test email on its own. Without valid SMTP configuration, delivery will fail. Local filesystem proof storage is development-only; production requires the configured private storage and scanner services. Do not put real member, payment, or banking data in local/demo environments.
 
 ## First Owner and demo data
 
@@ -74,7 +80,7 @@ It requires a restricted `DATABASE_URL` and secure `BOOTSTRAP_OWNER_NAME`, `BOOT
 npm run seed:demo
 ```
 
-The npm script sets the explicit demo-only flag portably on Windows PowerShell, Command Prompt, macOS, and Linux. It still refuses to run with `NODE_ENV=production`.
+The npm script sets the explicit demo-only flag portably on Windows PowerShell, Command Prompt, macOS, and Linux. It still refuses to run with `NODE_ENV=production`. The seed creates or refreshes three local accounts and prints a newly generated password for each **once**; rerunning it rotates all three passwords. Default logins are `musa@example.test` (MEMBER), `admin@example.test` (ADMIN), and `thandi.marker@example.test` (MARKER). Use the passwords printed by the command. To keep stable local identities, set optional `DEMO_MEMBER_EMAIL`, `DEMO_ADMIN_EMAIL`, and `DEMO_MARKER_EMAIL` in `.env` before seeding. The seed publishes a sample labour task and assigns the marker; sign in as the member and submit the task to put it in the marker's queue. Seed data is disposable and must never be used in production.
 
 ## Checks and build
 

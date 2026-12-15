@@ -335,3 +335,55 @@ The current work phase is now UI design and specification parity only. Gap analy
 ## Member dashboard/progress polish
 - Removed the redundant dashboard "Due soon" alert because the matter card already displays a specific "Due in N hours" pill; corrected singular/plural hour copy.
 - Added explicit vertical grid spacing between S11 progress dashboard panels and gap between phone matter cards, including empty-marks, matters list, and portfolio completion. Source check, tests and build pass; rendered review unavailable.
+
+## Member UI acceptance checkpoint (user-confirmed)
+- User reports the member UI has been checked and validated. Treat S01–S18 and the follow-up dashboard/progress/workflow/favicon corrections as visually reviewed and accepted by the user. Known business/API constraints remain as documented above; this does not convert those backend limitations into completed functionality.
+
+## Admin UI phase
+- Scope now moves to administrator screens, one page per full pass. A01 Overview and A02 Tasks list source-level passes are complete; rendered/admin acceptance is still pending.
+
+## A03 Task builder source-level pass (current page)
+- Continued the builder rather than moving to A04. Builder now has responsive palette/canvas/inspector, selected-block editor for persisted title/content/options, ordered block cards, mouse buttons and Space/arrow keyboard reordering with live announcements, locked published-version notice and start-new-draft seed, and explicit student preview dialog. Submit stays last; publish validates required block text and supported choice counts. Unsupported controls are not represented as saving.
+- Validation after latest edits: TypeScript check, 49/49 tests, production build passed; dist removed. No rendered acceptance.
+- API/route constraints: A03 remains integrated under Tasks, no task rubric builder/rich text/document upload/answer key/branching/version compare APIs exist; A04–A07 are separate upcoming pages. See `A03_PASS_NOTES.md`; do not imply those server capabilities are implemented.
+
+## A08 Cohorts source-level page pass
+- Added `/admin/cohorts`, responsive list/counts, create/manage sheet, name validation, verified-marker management, students list, no-delete policy and active-work warning. Added cohorts schema/API with protected audited mutations, and wired cohort targeting into A06 scheduling plus member/marker task/submission access.
+- Validation: TypeScript check, 50/50 tests, production build passed; dist removed. Migration/PostgreSQL integration and visual review not run. A09 member management still needs a cohort assignment control for placing existing students. Current schema does not map individual submissions to assigned marker claims; warning is cohort-wide. See `A08_PASS_NOTES.md`.
+
+## A07 Student preview source-level page pass
+- Added `/admin/tasks/:id/preview`, launched from A06 Schedule. Sticky non-saving warning and Exit return behavior; preview loads task blocks and rubric/model answer without writing student data; six local stages, Student/Marker perspective toggle, disabled Submit, responsive stage rail/card/mobile student tabs. Includes empty/incomplete/loading/error/reference/retry/offline states and preview route coverage.
+- Check, 50/50 tests, production build passed; dist removed. No browser/device visual acceptance claimed. Preview uses current plain-text generic block payload and cannot emulate unsupported rich-text/branch controls. See `A07_PASS_NOTES.md`.
+
+## A06 Release schedule source-level page pass
+- Dedicated `/admin/tasks/:id/schedule` with SAST-converted inputs, future-open/due-after-open validation and first-error focus, preview dialog, explicit publish confirmation/locked-version copy, scheduled read-only state and pre-open unschedule. Added protected transactional unschedule API with audit event. Draft list links to Schedule. Includes responsive skeleton/error/retry/offline/overlap/success states.
+- A08 integration now adds cohort selection at schedule time and cohort-scoped member/marker access. Configurable grace period remains unavailable; UI shows fixed 0-minute grace. Validation: TypeScript, 50/50 tests, production build passed; dist removed. No browser/device visual acceptance claimed. See `A06_PASS_NOTES.md`.
+
+## A05 Model answer source-level page pass
+- Dedicated `/admin/tasks/:id/model` page uses the existing protected model-answer API; draft saves, published read-only state, accurate supported visibility rules, empty/locked states, responsive plain-text editor, debounced 1.5s autosave, Ctrl/Cmd+S, saved/working/error/offline states, preview-as-marker dialog and focus/Escape behavior. Draft task rows link to this page.
+- API is plain text, so formatting toolbar/sanitization is not fabricated; policy labels reflect current API (after submission, after due date, immediate/manual), which differs from spec's “after mark published” option. 50/50 tests, check/build passed; dist removed. No visual acceptance claimed. See `A05_PASS_NOTES.md`.
+
+## A04 Rubric editor source-level full pass
+- Implemented draft rubric editing on dedicated `/admin/tasks/:id/rubric`, backed by existing `task_versions.rubric` JSONB: protected admin/owner GET/PUT, optimistic version check, published-version lock, and audited saves. UI has five fixed criteria at weight 4/20 total, level 0–4 descriptors capped at 400 chars, incomplete/completion counts, modal/drawer/sheet editing, keyboard escape and discard confirmation, focus movement, loading skeleton, error/retry, offline and saving states, responsive layouts, and active Tasks shell navigation. A02 draft rows link into this page.
+- Validation: TypeScript check, 50/50 tests including route coverage, production build passed; dist removed. Build emits a chunk-size advisory. No browser/device visual acceptance claimed.
+
+## A02 Tasks list source-level full pass
+- Plain Tasks list with New task action, newest Week N first, All/Draft/Open/Archived filters/counts, title links, version/release/status/Open-or-Edit columns, helper line, phone card conversion/full-width action, tablet column widths, three-row skeleton, empty/error/retry/offline states. Archived details open read-only and offer “Start a new draft from this”. Existing builder remains integrated; A02 Open uses an in-page read-only dialog pending later A03–A07 builder page passes.
+- Validation: TypeScript check, all 49 tests, production build passed; dist removed. No browser/device visual acceptance performed; user review pending.
+
+## A01 Admin overview source-level full pass
+- Reworked A01 around the specified four data-driven stat cards (active accounts, submissions this week, waiting for marks, late rate), SAST update time, Needs attention, and live/scheduled release rows. Added all-clear and loading skeleton states, responsive tablet/phone grids, offline banner, refresh/rate-limit affordance, H1 focus, row-level navigation, direct New task → task builder, Payments badge in desktop/mobile nav, and mobile Admin top title. Hides the duplicate legacy admin subnav on A01 so R4 remains the active shell.
+- Expanded `/api/admin/overview` metrics: SAST week boundary, late ratio, payment-proof count, pending marking, submissions older than four weekdays, latest draft and two next live/scheduled tasks. Payment totals never expose amounts. Sorts live before upcoming scheduled work. Source check, 49 unit tests, and production build passed; generated dist removed.
+- Backend gaps documented: no invitation table/API, so cannot truthfully show pending invite count/resend or offer an Invite people action (Manage users route remains); overview uses one aggregated API response so independent card-level failures/reference IDs aren't supported; weekday aging doesn't account for public holidays. The PostgreSQL integration suite and rendered/admin browser review were not run; user visual review is pending.
+
+## A10 Audit log source-level page pass
+- Replaced the basic recent-events list with a responsive append-only ledger: combined reference/action search, actor/action/outcome/date filters reflected in URL, 50-row pagination, SAST display, outcome pills, detail drawer/sheet, integrity check chip/warning, new-entry polling without moving rows, and owner-only CSV export that itself writes an audit event.
+- Validation: TypeScript check, 50/50 tests, production build passed; generated dist removed. No PostgreSQL integration or browser/device visual acceptance claimed. Limits: export downloads directly rather than emailing a link; event outcomes and human references are constrained by existing audit producer data; daily integrity scheduling and retention duration remain deployment/business configuration. See `A10_PASS_NOTES.md`.
+
+## A11 Payments queue source-level pass
+- Replaced the bare order list with status chips/counts, reference/name search, channel and duplicate flags filters, 25-item paging, responsive table/cards, SAST times and expected-price amount, age/overdue treatment, loading/empty/error/offline states, 60s/focus refresh and new-row announcement. Added a 10-minute database-backed review lock and SHA-256 duplicate-file check for new proof uploads.
+- Validation: check, 50/50 tests and production build pass; dist removed. Migration/integration and rendered review not run. Email proof is not supported; duplicate-reference checks are prevented by the unique reference constraint; legacy uploads have no stored fingerprint. The basic review dialog remains until the separate A12 pass. See `A11_PASS_NOTES.md`.
+
+## A12 Payment detail source-level pass
+- Added `/admin/payments/:id` as a deep-linkable A11 detail drawer/full phone page, order facts/history/locks/flags, safe raster-image preview and audited PDF/image download, statement line check (normalized reference + amount + date within 5 days), manual statement confirmation reason, payer-name confirmation, final verify/reject/withdraw dialogs, member notification/audit, and production stale-MFA reauthentication. Added full provisional-withdraw/new-proof lifecycle handling and statement-match unit tests.
+- Validation: check, 54/54 tests and build passed; dist removed. PostgreSQL migration/integration and browser/device visual review not run. Limitations: no PDF rasterization/signed preview pipeline, no email-proof attachment path or historical price-version snapshot; reference-duplicate flag is impossible under current unique constraint. See `A12_PASS_NOTES.md`.

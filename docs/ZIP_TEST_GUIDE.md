@@ -95,7 +95,9 @@ npm run dev:api
 npm run dev
 ```
 
-The Vite server proxies `/api` to the API on port 3001. The API requires a reachable PostgreSQL instance and `SESSION_SECRET`; email delivery additionally requires the separate worker and SMTP settings. Never use real student or payment data in a local preview.
+The Vite server proxies `/api` to the API on port 3001. The API requires a reachable PostgreSQL instance and `SESSION_SECRET`. To exercise all three roles locally, create a separate development database (not the integration-test database), configure `.env` using `.env.example`, apply migrations with `npm run db:migrate`, then run `npm run seed:demo`. Save the generated MEMBER, ADMIN, and MARKER credentials printed by the seed; rerunning rotates those passwords. Default emails are `musa@example.test`, `admin@example.test`, and `thandi.marker@example.test`. The seed assigns the marker to the sample task; submit it as the member to populate the marker queue. See README for the optional demo email overrides and role-login details.
+
+Email delivery additionally requires the separate worker and SMTP settings. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `PUBLIC_APP_URL` in `.env`, then run `npm run dev:email` in another terminal. It processes queued messages, and does not test or configure SMTP for you. Never use real student or payment data in a local preview.
 
 ## 8. Close down and report results
 

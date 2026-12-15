@@ -1,0 +1,2 @@
+export function countSubmissionWords(raw:string){let text=raw;try{const parsed:unknown=JSON.parse(raw);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){const values=Object.values(parsed as Record<string,unknown>).filter((value):value is string=>typeof value==='string');if(values.length)text=values.join(' ')}}catch{}return text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length||0}
+export function submissionReceiptReference(id:string){const compact=id.replace(/-/g,'').toUpperCase();return`S${compact.slice(0,8)}`}

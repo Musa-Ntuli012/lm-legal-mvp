@@ -91,3 +91,10 @@
 .auth-overlay .auth-inline,.auth-overlay .auth-foot button,.auth-overlay .auth-consents button{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .auth-overlay .auth-foot button{padding-inline:8px}
 .auth-overlay .auth-consents button{padding-inline:2px}
+
+/* Keep consent text and its policy link together beside the checkbox. */
+.auth-overlay .auth-consents label{display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:start;column-gap:10px;row-gap:0;line-height:1.55}
+.auth-overlay .auth-consents label>input{width:18px;height:18px;min-width:18px;margin:2px 0 0;flex:none;accent-color:var(--brass)}
+.auth-overlay .auth-consents label>span{display:block;min-width:0;line-height:1.55}
+.auth-overlay .auth-consents label>span button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 2px;vertical-align:middle;white-space:normal}
+@media(max-width:420px){.auth-overlay .auth-consents label{column-gap:9px}.auth-overlay .auth-consents label>span{line-height:1.5}}
