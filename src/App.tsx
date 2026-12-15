@@ -69,13 +69,13 @@ function App(){
    <div className="content">
    {page==='Landing'?<LandingPage go={go} signedIn name={currentUser?.display_name||''}/>:page==='Pricing'?<MembershipPage signedIn onSignIn={()=>go('Register')}/>:page==='Privacy'||page==='Terms'?<LegalPage page={page} onBack={()=>go('Register')}/>:role==='Member'?<>
     {page==='Overview'&&<><SimulationNotice/><MemberOverview name={currentUser?.display_name||'Member'} go={go}/></>}
-    {page==='My matters'&&<><SimulationNotice/><MemberTasks/></>}
+    {page==='My matters'&&<><SimulationNotice/><MemberTasks go={go}/></>}
     {page==='Submissions'&&<><SimulationNotice/><MemberSubmissions/></>}
     {page==='Feedback'&&<><SimulationNotice/><MemberFeedback/></>}
-    {page==='Progress'&&<><SimulationNotice/><MemberProgress/></>}
+    {page==='Progress'&&<><SimulationNotice/><MemberProgress go={go}/></>}
     {page==='Membership'&&<MembershipPage signedIn={Boolean(currentUser)} onSignIn={()=>go('Login')}/>}
     {page==='Account'&&<AccountSettings user={currentUser} onUpdated={setCurrentUser} onSignedOut={()=>{setCurrentUser(null);setRole('Member');setAuthState('anonymous');go('Login');notify('You have signed out.')}} notify={notify} themeChoice={themeChoice} onThemeChange={updateTheme} go={go}/>}
-    {page==='Account password'&&<AccountPasswordPage onBack={()=>go('Account')} onSignedOut={()=>{setCurrentUser(null);setRole('Member');setAuthState('anonymous');go('Login');notify('Your password was changed and you have signed out.')}}/>}
+    {page==='Account password'&&<AccountPasswordPage onBack={()=>go('Account')} onSignedOut={()=>{setCurrentUser(null);setRole('Member');setAuthState('anonymous');go('Login');notify('Password updated. Other devices were signed out.')}}/>}
     {page==='Account export'&&<AccountExportPage onBack={()=>go('Account')}/>}
     {page==='Account delete'&&<AccountDeletionPage onBack={()=>go('Account')}/> }
     {page==='Notifications'&&<MemberNotifications go={go}/>}
