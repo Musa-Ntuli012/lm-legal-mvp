@@ -1,147 +1,85 @@
-# Deployment setup: Supabase, Vercel, Brevo, and GitHub
+# Deployment guide
 
-This app uses **Express + PostgreSQL** behind same-origin `/api` routes. Supabase is the database and private proof-storage provider; Vercel serves the Vite SPA and Node serverless functions; Brevo supplies SMTP delivery. All application tables have RLS enabled and no client-facing Supabase policies; the app uses only a private server database connection, not the Supabase anon key. The Supabase service-role key, database URL, session secret, email encryption key, SMTP credentials, and scanner token are server-only secrets.
+## Current status
 
-## 1. Supabase
+The chosen database is Neon PostgreSQL. The static frontend target is Cloudflare Pages. GitHub Actions now runs quality checks, has a protected manual Neon migration workflow, and includes a Cloudflare Pages deployment job after successful CI.
 
-1. Create a Supabase project. Choose a region suitable for your users and data-residency commitments.
-2. In **Project Settings → Database**, copy the connection string for the **Transaction pooler** for Vercel runtime (`DATABASE_URL`). Use the pooler hostname, port, username, password, and database shown for your project. Encode special characters in the password as URL-encoded characters. If your provider requires TLS without exposing a CA certificate, set `DATABASE_SSL=require`; otherwise keep certificate verification enabled and validate the pooler's TLS settings.
-3. Apply the schema from a trusted machine with the cross-platform Node migration runner (this also records the applied version):
+**The complete application is not ready to deploy yet.** The frontend sends same origin requests to `/api`, while the current API is an Express server and has not been deployed or adapted to Cloudflare. Do not set `CLOUDFLARE_API_READY=true` until a compatible API is available on the same origin and the end to end checks below pass. A static deployment without the API will not support sign in or application workflows.
 
-   ```sh
-   npm run db:migrate
-   ```
+Private file storage is unchanged for now. Payment proofs, rubrics, and matter documents still use private Supabase Storage and the authenticated malware scanner. Storage migration is intentionally deferred. Do not disable that bucket or remove its credentials yet.
 
-   Put the migration connection string in `.env` as `DATABASE_URL` (or set `$env:DATABASE_URL = '...'` in PowerShell). The runner applies all pending, versioned SQL files transactionally, records each applied file in `schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and does not require `psql`, so it also works on Windows. Use the same runner in every environment; do not reapply SQL manually after a version has been recorded. For migrations, use the direct database connection where available. Do not run schema DDL from a Vercel function. The migration is `supabase/migrations/202612110001_initial_schema.sql`.
-4. Create a **private** Supabase Storage bucket named `payment-proofs`, with a 4 MB maximum object size. Keep it private and do not add public read policies. The API accesses it with the service-role key only.
-5. In **Project Settings → API**, copy the project URL and the `service_role` secret. Put these only in Vercel server environment variables. Never use the service-role key in frontend code or a `VITE_` variable.
-6. Keep database network access and database credentials restricted. Backups and PITR depend on the Supabase plan; enable and test them before any real member data is stored.
-7. Bootstrap the first production OWNER from a trusted machine over the restricted database connection. This command refuses to create an owner if one already exists and does not expose an owner-creation web endpoint. Load the password from a secure secret manager or prompt securely; never put it in shell history, CI, or a committed file:
+## GitHub configuration
 
-   ```sh
-   export DATABASE_URL='restricted-migration-connection'
-   export BOOTSTRAP_OWNER_NAME='LM Legal Owner'
-   export BOOTSTRAP_OWNER_EMAIL='owner@your-domain'
-   read -s BOOTSTRAP_OWNER_PASSWORD; export BOOTSTRAP_OWNER_PASSWORD
-   npm run bootstrap:owner
-   unset BOOTSTRAP_OWNER_PASSWORD
-   ```
+Protect the default branch and require the `quality` job to pass before merging. Configure a GitHub Environment named `production` with required reviewers and deployment branch restrictions. Use environment secrets for credentials, never repository files or frontend variables.
 
-   PowerShell 5.1 alternative (type the password into a hidden secure prompt; the database URL can be loaded from `.env` or set in the current shell):
+### Neon schema migrations
 
-   ```powershell
-   $env:BOOTSTRAP_OWNER_NAME = 'LM Legal Owner'
-   $env:BOOTSTRAP_OWNER_EMAIL = 'owner@your-domain'
-   $secure = Read-Host 'Owner password' -AsSecureString
-   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-   try {
-     $env:BOOTSTRAP_OWNER_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
-     npm run bootstrap:owner
-   } finally {
-     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-     Remove-Item Env:BOOTSTRAP_OWNER_PASSWORD -ErrorAction SilentlyContinue
-     Remove-Item Env:BOOTSTRAP_OWNER_NAME, Env:BOOTSTRAP_OWNER_EMAIL -ErrorAction SilentlyContinue
-     $secure.Dispose()
-   }
-   ```
+Add `NEON_DATABASE_URL` as a secret in the protected `production` environment. It must be a Neon PostgreSQL connection URL. The workflow checks the hostname without printing the URL, then uses verified TLS and runs the numbered SQL files under `migrations/`.
 
-   Confirm the owner can sign in and then remove the temporary environment values. Bootstrap is disabled once any OWNER exists.
+To apply migrations, manually run the `Neon database migrations` workflow and enter `APPLY` when prompted. Confirm a recoverable Neon backup exists and review pending migration SQL before approval. This workflow does not run automatically on pushes. It does not migrate existing data from another database.
 
-Runtime connections use `pg` with a small per-function pool (`PG_POOL_MAX=2` by default). Sessions and per-action login, registration, token, password-reset, and proof-upload rate-limit counters are stored in migrated PostgreSQL tables; rate limiting does not rely on per-instance memory. Authenticated sessions have an 8-hour absolute lifetime; staff sessions also expire after 30 minutes of inactivity, even though the browser cookie is refreshed during active use. Admins can assign active, verified Marker accounts to each task; Marker queues, task details, submission lists, and marking writes are all scoped to those assignments. Admin/Owner roles retain oversight access. Expired rate-limit buckets are pruned by the scheduled maintenance request. Do not point Vercel at a local Supabase address.
+### Cloudflare Pages frontend
 
-## 2. Vercel
+Configure these values:
 
-1. Push this repository to GitHub, then import it into Vercel. The checked-in `vercel.json` configures the Vite build and SPA fallback. `/api` and `/api/*` are served by the Express functions in `api/index.ts` and `api/[...path].ts`.
-2. Set the project Node.js version to **22.x**. Keep the default build command `npm run build` and output directory `dist`.
-3. Add these variables separately for **Development**, **Preview**, and **Production** as appropriate:
+- Environment secret `CLOUDFLARE_API_TOKEN` with only the required Pages deployment permissions.
+- Environment secret `CLOUDFLARE_ACCOUNT_ID`.
+- Repository variable `CLOUDFLARE_PAGES_PROJECT` with the existing Pages project name.
+- Repository variable `CLOUDFLARE_API_READY=true` only after the API is deployed and reachable at the frontend origin.
 
-   - `NODE_ENV=production` for Preview and Production
-   - `DATABASE_URL` = Supabase transaction-pooler connection string
-   - `PG_POOL_MAX=2`
-   - `SESSION_SECRET` = at least 32 random characters, unique per environment (`openssl rand -base64 48`)
-   - `PUBLIC_APP_URL` = the canonical HTTPS URL for this environment
-   - `EMAIL_TOKEN_ENCRYPTION_KEY` = 32 random bytes as 64 hex characters (`openssl rand -hex 32`); keep it stable for the lifetime of queued email messages
-   - `MFA_SECRET_ENCRYPTION_KEY` = a separate 32-byte hex key for encrypting staff TOTP seeds. Store and back it up securely; rotation requires a planned MFA-secret re-encryption procedure.
-   - `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`
-   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_PROOF_BUCKET=payment-proofs`, and `PAYMENT_STORAGE_PROVIDER=supabase`
-   - `MALWARE_SCAN_URL` and `MALWARE_SCAN_TOKEN` for the private scanner service (see section 5)
-   - `CRON_SECRET` = a strong random bearer secret for the scheduled reminder endpoint (set the same Vercel Cron secret so scheduled calls send `Authorization: Bearer <secret>`)
-   - `BANK_ACCOUNT_NAME`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_BRANCH_CODE`, `BANK_ACCOUNT_TYPE`
-   - `LEGAL_DOCUMENTS_APPROVED=true`, `TERMS_VERSION`, and `PRIVACY_VERSION` only after an authorised South African legal adviser and Information Officer approve the exact published text. The app blocks production registration while approval is false or versions remain marked as draft.
+The Pages job uses the build artifact from the successful CI quality job. It deploys only from `main`. Until the API is ready, leave the readiness variable unset or set it to `false`.
 
-   Do not define `VITE_` variables for any secret. Frontend variables are embedded in the browser bundle.
-4. Set the custom domain and TLS in Vercel, set `PUBLIC_APP_URL` to that HTTPS origin, redeploy, then test `/login`, `/api/health`, and the browser Network panel. Vercel Preview deployments need their own `PUBLIC_APP_URL` if you want verification/reset links to return to the Preview deployment.
-5. Add a Vercel project build that can import the Node API function and test a Preview deployment before Production. Do not expose actual member records in Preview.
-6. Before pointing the production domain at the app, run `npm run preflight:production` from a trusted environment holding the intended production configuration. It reports missing/unsafe setting names only and never prints secret values.
+### CI database
 
-The current local filesystem proof adapter is for development only. Vercel's filesystem is ephemeral; production must use the Supabase private Storage adapter and the private malware scanner. A proof upload intentionally fails closed when scanning or storage is not configured.
+The quality job provisions an ephemeral local PostgreSQL 16 service, applies migrations, and runs API integration tests against that disposable database. It does not require Neon credentials, Cloudflare credentials, storage credentials, mail credentials, or real account data. Never change its `DATABASE_URL` to a production database. The integration suite truncates tables and is destructive.
 
-### Staff MFA operations
+GitHub secret scanning and push protection should also be enabled in repository settings. The Gitleaks workflow check is an additional control, not a replacement for repository level protection.
 
-In production, Marker, Admin, and Owner sign-ins must complete TOTP MFA setup or verification before the API grants an authenticated staff session. Setup and login challenges expire after 10 minutes; MFA setup, confirmation, and login verification share a persistent limit of five requests per client IP per 15-minute window. TOTP seeds are encrypted at rest with `MFA_SECRET_ENCRYPTION_KEY`; recovery codes are shown once at setup and only their keyed hashes are stored. Staff must store recovery codes in an approved password manager or equivalent secure location. A recovery code is consumed on successful use.
+## API runtime work still required
 
-Before launch, test setup, sign-out/sign-in verification, invalid and expired challenges, recovery-code single use, and staff reset using test accounts. An Owner can reset MFA for a Marker or Admin via the owner-only `/api/admin/members/:id/mfa/reset` endpoint; this invalidates that staff member's sessions and requires MFA enrollment at their next login. Record the reset in the security incident/access log and verify the staff member's identity through a separate trusted channel. Do not reset the Owner account through this endpoint. Back up the MFA encryption key separately from the database; losing it makes enrolled authenticator seeds unrecoverable and requires staff MFA resets.
+Before enabling Cloudflare Pages deployment for users, select and implement a supported backend runtime and route `/api/*` to it on the same origin. The present server uses Express, PostgreSQL sessions through `connect-pg-simple`, the Node `pg` driver, SMTP delivery, and Node networking and filesystem APIs. Validate each dependency in the chosen Cloudflare architecture rather than assuming Node server compatibility.
 
-## 3. Brevo SMTP
+The API must connect to Neon using TLS certificate verification. The server side `DATABASE_URL` must never be included in the frontend bundle. Confirm database connection limits and pool size for the selected runtime. Test session persistence, cookies, CSRF, rate limiting, file uploads, scanner calls, email delivery, webhook authentication, and scheduled maintenance from the actual deployed runtime.
 
-1. Verify the sending domain in Brevo and publish its requested SPF/DKIM DNS records. Set a monitored sender such as `LM Legal <no-reply@your-domain>` as `EMAIL_FROM`.
-2. Create a Brevo SMTP key in the Brevo SMTP settings. `SMTP_USER` is the SMTP login shown by Brevo; `SMTP_PASSWORD` is the generated SMTP key. Do not substitute a Brevo API key unless you deliberately implement the API transport.
-3. Use host `smtp-relay.brevo.com`, port `587`, and STARTTLS (`SMTP_SECURE=false`). The transport upgrades to TLS; port 465 would instead use `SMTP_SECURE=true`.
-4. Configure the same variables for the Vercel API and the outbox worker. The worker is a long-running process and should **not** be run as an infinite loop inside a Vercel serverless function. It requeues sends stuck in `SENDING` for over ten minutes; SMTP delivery is at-least-once, so a crash after SMTP acceptance but before the `SENT` update can produce a duplicate. Deploy it as a scheduled/always-on worker (or convert it to a scheduled batch) with the same Supabase database and Brevo credentials. `vercel.json` schedules `/api/cron/task-reminders` hourly and `/api/cron/audit-integrity` daily at 10:00 UTC; configure Vercel Cron with `CRON_SECRET` so scheduled requests are authenticated. The reminder endpoint queues one deduplicated reminder per eligible member/task when its deadline is 47–49 hours away; it does not send email directly. The email worker rechecks task, submission, account, entitlement and account-level reminder preference immediately before delivery and refreshes the due date/progress data. Audit events are hash-chained and append-only at the database trigger layer; the daily check verifies the full chain and returns HTTP 503 plus a security log if integrity fails. Route/cron logs must be monitored and alerts configured in the hosting platform.
-5. Run a controlled SMTP acceptance pass using only an inbox owned by the operator (or the provider's sandbox), synthetic account data, and a non-production database. Start the API and the separate email worker with that environment's SMTP settings. Trigger registration verification, password reset, password-change notice, feedback-ready notice, and a queued data-export notice; verify the message arrives, sender/domain authentication is valid, links use that environment's canonical HTTPS URL, and the templates render correctly on desktop/mobile and in plain text. Confirm each corresponding `email_outbox` row moves from `PENDING` to `SENT` and records `sent_at`; never query or paste encrypted payloads, tokens, credentials, or real member data into tickets. In a sandbox only, test a temporary rejected recipient/provider failure: confirm retry scheduling and eventual `FAILED` after five attempts, then restore delivery and verify a new message succeeds. Check spam placement, bounce/complaint handling, and provider-side logs. Record provider, environment, test date, template names, message IDs (if non-sensitive), and pass/fail without recording message bodies or secrets. Do not mark S15 operationally accepted until an operator has recorded this evidence.
+Scheduled task reminders and audit integrity checks currently have API routes. Configure equivalent authenticated Cloudflare scheduled triggers only after those routes are deployed. Keep `CRON_SECRET` server side and monitor failures. The email outbox worker also needs a reliable runtime; it must not depend on a short lived request process to run continuously.
 
-## 4. Email templates
+## Private files and malware scanning
 
-Email is rendered server-side with inline CSS and plain-text alternatives. Templates must remain readable without remote assets, use the canonical URL, escape user-provided values, include the purpose and expiry, and avoid exposing credentials or account-existence information. Add an explicit template and integration test before queueing a new notification type.
+Keep Supabase Storage buckets private. Never expose service credentials in frontend code or `VITE_` variables. The API must authorize each file view and download. Payment proof accepts PDF, JPEG, or PNG up to 4 MB. Matter and rubric documents accept PDF or DOCX up to 8 MB. The API verifies file content, scans before storage, and fails closed when scanning is missing, unavailable, timed out, or reports an infected file.
 
-## 5. Private proof scanning and storage
+Use a private authenticated ClamAV gateway configured by `MALWARE_SCAN_URL` and `MALWARE_SCAN_TOKEN`. Do not send payment or legal documents to a public scanning service. Local filesystem storage and direct ClamAV TCP mode are for development only, not Cloudflare production.
 
-Payment proof contains financial/personal information. The Vercel function validates PDF/JPEG/PNG signatures, enforces a 4 MB cap, and calls a scanner **before** storing the file. Task level reusable rubrics and submission specific completed rubrics use the same private storage and malware scanner controls. They accept PDF and DOCX files up to 8 MB, and remain available only through authenticated, authorization checked download routes after the member's feedback is released. Do not send proof to a public malware-scanning service. Deploy a private, authenticated ClamAV gateway close to the API; it should accept a raw upload over HTTPS, stream it to ClamAV, retain no request body, and return `{ "clean": true }` only after a clean scan. The API sends `Authorization: Bearer <MALWARE_SCAN_TOKEN>` and fails closed on a timeout, non-2xx response, malformed response, or infected file. Restrict the scanner network route and rotate the shared token.
+## Server side configuration
 
-Proofs go to the private Supabase bucket. The API stores only the opaque object key and metadata in Postgres. The review endpoint checks staff role, logs access, and returns an attachment rather than a public URL. Configure retention and deletion with the Information Officer before production.
+Use `.env.example` as the variable name reference. Typical runtime settings include:
 
-## 6. GitHub Actions
+- `NODE_ENV=production`
+- `DATABASE_URL` for Neon PostgreSQL, with certificate validation enabled
+- `SESSION_SECRET` with at least 32 random characters
+- `EMAIL_TOKEN_ENCRYPTION_KEY` and `MFA_SECRET_ENCRYPTION_KEY`, each 32 random bytes encoded as 64 hexadecimal characters
+- `PUBLIC_APP_URL` set to the canonical HTTPS origin
+- SMTP settings and `SUPPORT_EMAIL`
+- Current private storage and malware scanning settings
+- `CRON_SECRET`
+- Bank payment instructions and approved legal policy version settings
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`/`master`: clean install from `package-lock.json`, npm audit, TypeScript checks, unit tests, migration against an ephemeral Postgres 16 service, API integration tests, and production build. Dependabot is enabled for npm and GitHub Actions. Protect `main`: require the CI check, review changes touching auth/payments/PII, and disallow force pushes. Configure GitHub secret scanning / push protection in repository settings too; workflow scanning is an extra check, not a substitute.
+Never paste secrets into issues, logs, source control, or chat. Do not put server secrets in `VITE_` variables. The production preflight should be run with the intended server configuration before launch. It reports missing setting names without printing values.
 
-CI uses throwaway local Postgres values and does not need Supabase, Vercel, Brevo, banking, or malware-scanner secrets. Never put production secrets in Actions variables for this test suite.
+## Owner bootstrap and operations
 
-## 7. Local development
+Create the initial Owner account only from a trusted administrative environment with a restricted database connection. Use `npm run bootstrap:owner` and supply the owner name, email, and password through secure environment input. The command refuses to create another Owner after one exists. Do not include bootstrap credentials in CI or shell history.
 
-```sh
-cp .env.example .env
-# Fill local Postgres and email-token encryption variables
-npm ci
-npm run db:migrate
-npm run dev:api
-npm run dev
-```
+Before production use, establish tested Neon backups and restore procedures, session and encryption key backups, retention rules, incident response contacts, monitoring and alerting, and a process to revoke credentials. Review and approve the legal notices before enabling production registration.
 
-The Vite dev server proxies `/api` to port 3001. To test SMTP delivery, run `npm run dev:email` with a local/dev Brevo configuration. The API requires a reachable Postgres database. For integration tests, create a separate empty database such as `lm_legal_test`, apply the migration, then run the suite. PowerShell example:
+## Verification checklist
 
-```powershell
-$env:DATABASE_URL = 'postgresql://postgres:password@localhost:5432/lm_legal_test'
-npm run db:migrate
-npm run test:integration
-Remove-Item Env:DATABASE_URL
-```
+1. CI passes type checking, all unit tests, vulnerability audit, migrations, API integration tests, secret scanning, and production frontend build.
+2. Neon production migrations have been reviewed and applied through the protected workflow. Verify schema version and run a non destructive health check.
+3. The API is available on the Cloudflare application origin. Verify `/api/health`, login, logout, email verification, password reset, MFA for staff, and role specific routes.
+4. Exercise negative RBAC cases using synthetic accounts: anonymous requests, suspended accounts, Member attempting staff APIs, Marker attempting an unassigned task, cross account object identifiers, stale sessions, and expired entitlements.
+5. Test CSRF rejection, session invalidation after password or role changes, rate limits, scanner outage behavior, malformed uploads, unauthorized file downloads, webhook authentication, and request size limits.
+6. Verify payment proof review, private storage, released feedback and rubric downloads, contact mail delivery, export and deletion paths, audit log integrity, and scheduled job authentication.
+7. Confirm Cloudflare cache rules never cache authenticated API responses or private downloads. Confirm cookies are Secure, HttpOnly, and SameSite appropriate for the production origin.
+8. Use only synthetic staging data until the complete path has been exercised and operational recovery has been tested.
 
-`npm run test:integration` sets `NODE_ENV=test` portably and is destructive: it truncates its target test schema. It requires the database name to contain a distinct `test` segment and, by default, a local host. For a verified remote disposable test database only, additionally set `ALLOW_REMOTE_TEST_DATABASE=YES`. Use only an empty, disposable database, never a shared or production database. For local proof upload, run an authenticated ClamAV daemon and configure `CLAMD_HOST`, `CLAMD_PORT`, and an external private `PAYMENT_PROOF_DIR`; this filesystem mode is not a production Vercel setup.
-
-## 8. Known deployment gate
-
-Before using actual member or payment data, deploy and exercise the Supabase private bucket and authenticated ClamAV gateway, run the outbox worker reliably with Brevo credentials, exercise the admin payment queue and proof-download/review flow, test against the selected Supabase pooler and Vercel runtime (including function/request limits), verify session cookie behavior on the canonical domain, and have security/privacy review the retention, POPIA, backup, access-control, and incident-response setup. This repository contains setup scaffolding; it is not a production launch certification.
-
-## Brevo inbound proof mailbox (E08)
-
-- Apply `supabase/migrations/202612110012_proof_email_tracking.sql`, `supabase/migrations/202612110013_brevo_inbound_payment_proofs.sql`, and `supabase/migrations/202612110014_brevo_email_bounces.sql` before deploying the payment API/UI, inbound route and delivery-event handler.
-- Set `BREVO_INBOUND_WEBHOOK_TOKEN` to a long random secret in the API deployment and set the same value as the custom header `x-brevo-webhook-token` when creating Brevo's `inbound` webhook for `inboundEmailProcessed`. Do not put the token in a webhook URL or logs.
-- Configure Brevo inbound parsing on a receiving subdomain distinct from the transactional sending domain (for example, `reply.example.co.za`). Publish the Brevo-provided MX records (priorities 10 and 20) and route the proof inbox address to `/api/webhooks/brevo/inbound`. Keep the owner-managed organization setting `proof_email` aligned to the inbound address.
-- Brevo inbound parsing posts a JSON `items` array. The app validates the custom header, recipient, message ID, sender, subject, attachment metadata and spam score; message IDs are idempotent. An unambiguous order-reference match plus at least one attachment and acceptable score marks the order `PROOF_RECEIVED` without granting provisional entitlement. The member remains without access until an administrator verifies the payment. A11 lists inbound messages, match state and attachment names; staff must inspect the original email/attachments in the secured proof mailbox before approving payment. Unmatched or suspicious messages are retained for manual triage and do not update an order.
-- Create a separate transactional webhook for `hardBounce`, `softBounce`, `blocked`, `invalid`, and `delivered`, using the same custom authentication header and URL `/api/webhooks/brevo/email-events`. SMTP message IDs are stored against outbox rows; bounce events set the member's M03 delivery warning, while a later delivered event clears it. Deduplicate provider callbacks and monitor Brevo logs; the app never stores inbound message bodies or attachment contents.
-- For better separation, set `BREVO_EMAIL_EVENTS_TOKEN` and configure the outbound Brevo webhook with `x-brevo-email-events-token`; if unset, the inbound webhook token/header is reused.
-
-## Submission receipt preference (E12)
-
-- Apply `supabase/migrations/202612110015_submission_receipt_preference.sql` after the previous preference migrations. Existing accounts default to submission receipts on.
-- The member Notifications screen now exposes an account-saved `Submission receipts` toggle. The submission remains in the app regardless of this preference. If `FEEDBACK_TARGET` is set, its value is included in E12; leave it empty until the owner approves a turnaround statement, and the email uses neutral copy rather than inventing a target.
+Local checks passing is not production certification. No live Cloudflare, Neon, storage, mail, scanner, backup, or restore verification is implied by this guide.

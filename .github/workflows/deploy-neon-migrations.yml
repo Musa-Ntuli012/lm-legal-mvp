@@ -1,0 +1,46 @@
+name: Neon database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type APPLY to run the versioned migrations against the configured Neon database
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmation == 'APPLY' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check the database target without printing credentials
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          const value = process.env.DATABASE_URL;
+          if (!value) throw new Error('Configure NEON_DATABASE_URL in the protected production environment.');
+          let target;
+          try { target = new URL(value); } catch { throw new Error('NEON_DATABASE_URL is not a valid PostgreSQL URL.'); }
+          if (!['postgres:', 'postgresql:'].includes(target.protocol) || !target.hostname.endsWith('.neon.tech')) {
+            throw new Error('Refusing migration: DATABASE_URL must target a Neon PostgreSQL host.');
+          }
+          console.log('Neon PostgreSQL target validated. Credentials are not displayed.');
+          NODE
+      - name: Apply versioned migrations
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          DATABASE_SSL: verify-full
+        run: npm run db:migrate
