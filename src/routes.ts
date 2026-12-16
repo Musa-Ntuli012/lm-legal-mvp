@@ -1,5 +1,5 @@
 export const routePaths:Record<string,string>={
-  Landing:'/',Pricing:'/pricing',Cookies:'/cookies',Contact:'/contact','Staff invite':'/staff-invite',
+  Landing:'/',Pricing:'/pricing',Checkout:'/checkout',Cookies:'/cookies',Contact:'/contact','Staff invite':'/staff-invite',
   'MFA setup':'/mfa/setup','Security':'/admin/security','MFA verification':'/signin/code',Privacy:'/privacy',Terms:'/terms',
   Login:'/login','Session expired':'/login?expired','Sign in paused':'/login?locked',Register:'/register','Check email':'/register/sent','Forgot password':'/forgot','Verify email':'/verify','Reset password':'/reset',
   Overview:'/app','My matters':'/app/matters',Submissions:'/app/submissions',Feedback:'/app/feedback',Progress:'/app/progress',Notifications:'/app/notifications',Membership:'/app/membership',

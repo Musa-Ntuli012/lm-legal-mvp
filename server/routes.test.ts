@@ -73,3 +73,5 @@ test('unknown routes are not silently rendered as the member overview',()=>{
   assert.equal(pageFromPath('/does-not-exist'),'Not found');
   assert.equal(pageFromPath('/app/not-real'),'Not found');
 });
+
+test('checkout route accepts a selected plan query without changing route identity',()=>{assert.equal(pageFromPath('/checkout?plan=12'),'Checkout');assert.equal(pageFromPath('/checkout?plan=6'),'Checkout')});

@@ -98,3 +98,8 @@
 .auth-overlay .auth-consents label>span{display:block;min-width:0;line-height:1.55}
 .auth-overlay .auth-consents label>span button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 2px;vertical-align:middle;white-space:normal}
 @media(max-width:420px){.auth-overlay .auth-consents label{column-gap:9px}.auth-overlay .auth-consents label>span{line-height:1.5}}
+/* Prevent the legacy stage strip background from leaking through the task wizard */
+.app .task-builder-shell .task-builder-steps{background:var(--raised)!important}
+.app .task-builder-shell .task-builder-steps button{background-color:var(--raised)!important;color:var(--ink)}
+.app .task-builder-shell .task-builder-steps button.active{background-color:color-mix(in srgb,var(--brass) 12%,var(--raised))!important;color:var(--ink)}
+.app-state.dark .task-builder-shell .task-builder-steps{background-color:var(--raised)!important}
