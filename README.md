@@ -1,112 +1,205 @@
-# LM Legal — MVP
+<div align="center">
 
-A greenfield implementation of the LM Legal Phase 1 pilot, built against the supplied product requirements, UI specifications, page skeletons, and coding standards in [`uploads/`](uploads/).
+# LM Legal
 
-## What is included
+### Practical legal learning, built around realistic matters and considered feedback
 
-- Member-facing account, membership, practical-task, submission, feedback, progress, and account-privacy flows, including queued data-export request/history/download links and deletion requests. Account privacy paths remain pending database/browser and operator/legal verification. Student work views carry a persistent simulated-work and no-real-client-data notice.
-- Six-stage practical workflow, seven-block task authoring, scheduled publication, typed response fields, autosave/final submission, late tracking, task-level marker assignment, assignment-scoped marker queues/access with pseudonymous learner labels, human marking with a server-recorded elapsed review timer, rubric scoring, and controlled model-answer/feedback release.
-- Manual EFT orders and proof review, private proof storage adapter, malware-scanning integration, provisional access, and audited verification/rejection.
-- Session-based authentication, email verification and password reset, Argon2id password hashes, CSRF checks, PostgreSQL-backed sessions and rate limits, owner-managed staff roles, append-only hash-chained audit events with a scheduled integrity check, and encrypted transactional email outbox.
-- Owner bootstrap CLI, membership-plan administration, member/staff directory, privacy-request queue, scheduled reminders, and a production-configuration preflight.
-- Registration collects first/last name, degree, year, and institution; required Terms and Privacy consent is version-stamped. Public Privacy, Terms, Cookies, Contact, and pricing pages use responsive navigation and a persistent System/Light/Dark preference. Policy text remains draft pending operator and South African legal review; production registration/order creation remains blocked until approved policy versions are configured.
-- Account password change and reset revoke existing and pending MFA sessions, write audit events, and queue a security notification. Integration assertions cover successful/invalid password changes and reset session revocation; they require the disposable PostgreSQL test database to run.
-- Vite/React/TypeScript frontend, Express API, PostgreSQL schema intended for Neon, Cloudflare Pages deployment workflow preparation, private ClamAV gateway, GitHub Actions CI, and Dependabot configuration.
+A full stack learning platform for legal students and their markers. The product combines practical matter work, structured submissions, human marking, membership access, and careful account security.
 
-Tutoring, events, career hub, and automated/AI feedback are intentionally outside this MVP.
+</div>
 
-## Technology and intended providers
+## About the project
 
-- **Frontend:** React, TypeScript, Vite.
-- **API:** Express/TypeScript server with same-origin `/api` calls. Cloudflare API hosting and routing are not implemented yet.
-- **Database and sessions:** PostgreSQL through `DATABASE_URL`, intended for Neon. Live Neon configuration has not been verified.
-- **Payment proofs:** private Supabase Storage and a private authenticated ClamAV gateway remain in use while storage migration is deferred.
-- **Email:** encrypted PostgreSQL outbox and SMTP templates/worker, intended for Brevo.
+LM Legal is an MVP for a South African legal learning pilot. Members work through practical matters, save structured responses, submit work, and receive feedback from assigned markers. Administrators manage tasks, membership, staff, payments, cohorts, and privacy requests.
 
-The repository does not contain configured provider credentials. Neon, Cloudflare, GitHub environment protections, Brevo, SMTP delivery, private bucket/scanner, and live production behavior must be configured and tested by the deployment owner. The Cloudflare Pages workflow remains gated until an API is deployed at the same origin. See [`docs/deployment.md`](docs/deployment.md) for current deployment status and launch gates. Environment variable names and local defaults are in [`.env.example`](.env.example).
+The product is designed to support learning through practice. It is not a law firm, legal advice service, or substitute for professional legal advice. Demo data is fictional and must not be used for real client matters.
+
+## Product capabilities
+
+### Practical learning
+
+* Six stage matter workflow with structured member responses
+* Task authoring with seven configurable content blocks
+* Scheduled task publication and opening dates
+* Draft saving, final submission, late tracking, and progress views
+* Task and cohort marker assignment
+* Assignment scoped marking queues with pseudonymous learner labels
+* Human feedback, rubric scores, review timing, and controlled release of feedback and model answers
+* Private task documents and reusable or completed rubrics, subject to file scanning and release rules
+
+### Membership and payments
+
+* Membership plan selection followed by a separate checkout step
+* Manual bank transfer orders and payment proof review
+* Provisional access, audited payment decisions, and member notifications
+* Card payments are not connected to a payment gateway and are not available
+
+### Accounts and administration
+
+* Member accounts, profile settings, password changes, exports, and deletion requests
+* Email verification, password reset, staff invitations, and role management
+* Roles for Member, Marker, Admin, and Owner
+* Staff multi factor authentication with recovery codes
+* Cohort management, task administration, member access controls, payment review, and privacy request handling
+* Append only hash chained audit events with an integrity check
+
+### Public information and communication
+
+* Responsive public pages for Privacy, Terms, Cookies, Contact, and pricing
+* System, Light, and Dark appearance preferences
+* Contact messages are routed to the support email configured by the operator
+* Transactional email is queued in PostgreSQL and sent by a separate worker
+* Production policy documents remain blocked until approved versions are configured
+
+## Technology stack
+
+### User interface
+React, TypeScript, and Vite build the browser application and production assets.
+
+### API
+Express and TypeScript provide authentication, task, membership, payment, and account endpoints.
+
+### Database
+PostgreSQL with the `pg` driver stores application records, audit events, rate limits, and sessions. Neon is the intended hosted database provider. The code accepts a server side `DATABASE_URL`, and local use with a Neon connection has been reported to work.
+
+### Authentication and security
+Express sessions, a PostgreSQL session store, and Argon2id support account security. Zod validates API request data. Helmet, CSRF tokens, persistent rate limits, and staff multi factor authentication protect sensitive operations.
+
+### Email
+An encrypted PostgreSQL outbox and Nodemailer SMTP support queued account and product notifications.
+
+### Private files and scanning
+Supabase Storage currently holds payment proofs, matter documents, and rubric files while a storage migration is deferred. A private ClamAV gateway scans permitted uploads before storage. Uploads fail closed if scanning is unavailable.
+
+### Hosting and automation
+Cloudflare Pages is the planned static asset host. The API hosting runtime is still undecided and has not been implemented or verified. GitHub Actions runs checks, migrations, tests, builds, dependency auditing, and secret scanning.
+The system uses a server side PostgreSQL connection. The browser does not connect directly to Neon. Database credentials and other service secrets must never be exposed through frontend build variables.
+
+## Hosting status
+
+The current codebase is not ready for a complete Cloudflare production deployment. The frontend calls same origin `/api` endpoints, but a compatible hosted API runtime and routing are not yet in place. Hosting the static interface alone will not make sign in or data backed features work.
+
+The application connects to PostgreSQL through `DATABASE_URL`. Local use with a Neon connection string has been reported to work. The GitHub workflow for Neon migrations is separate from the application runtime and uses the protected `NEON_DATABASE_URL` secret. Review the deployment guide before configuring any production environment.
+
+Private file storage remains on Supabase for now. Do not remove its private bucket or credentials until a replacement has been chosen, migrated, and verified.
+
+See [Deployment guide](docs/deployment.md) and [Security and deployment audit](SECURITY_RBAC_DEPLOYMENT_AUDIT.md) for current readiness, outstanding work, and operational safeguards.
 
 ## Requirements
 
-- Node.js **22.x recommended** for local development and GitHub Actions. Cloudflare Pages builds the static frontend; the API hosting runtime is still to be selected and verified.
-- npm shipped with the selected Node version. The lockfile supports `npm ci`; `package.json` explicitly approves the reviewed `argon2` and `esbuild` install scripts required for the native password-hashing/build dependencies.
-- PostgreSQL for running the API, migrations, and integration tests.
+* Node.js version 22 is recommended for local development and GitHub Actions
+* npm
+* PostgreSQL for the API, migrations, and integration tests
 
 ## Local setup
+
+Install the locked dependencies and copy the example configuration:
 
 ```sh
 npm ci
 cp .env.example .env
 ```
 
-Set `DATABASE_URL` to a local development PostgreSQL database and set `SESSION_SECRET` (at least 32 characters) plus `EMAIL_TOKEN_ENCRYPTION_KEY` (32 random bytes encoded as 64 hex characters). Apply the schema:
+Set `DATABASE_URL` to a development database. Set `SESSION_SECRET` to a random value of at least 32 characters. Set `EMAIL_TOKEN_ENCRYPTION_KEY` to 32 random bytes represented by 64 hexadecimal characters. The API also requires a valid database connection before it can start.
+
+Apply the database schema:
 
 ```sh
 npm run db:migrate
 ```
 
-### Important: the frontend preview is not the full MVP
-
-`npm run dev` starts **only the Vite frontend**. It is a UI preview, not a working full-stack app by itself. The MVP also needs the Express API, a migrated PostgreSQL database, and configured provider services. In local development, keep both processes running in separate terminals:
+Start the API and interface in separate terminal windows:
 
 ```sh
-# Terminal 1 — API (requires DATABASE_URL and SESSION_SECRET in .env)
 npm run dev:api
+```
 
-# Terminal 2 — frontend; proxies /api to the API on port 3001
+```sh
 npm run dev
 ```
 
-Before starting them, configure a PostgreSQL database and run `npm run db:migrate`. Use Neon for production and a dedicated disposable database for tests. Payment proof review, outgoing email, and scanning also need their respective external services/configuration; without those, those flows intentionally fail closed or remain unavailable. `npm run build` builds the frontend bundle only and does not launch the API or provision services. Cloudflare Pages deployment is prepared but gated until the same-origin API runtime and routes are ready.
+The Vite development server forwards `/api` requests to the local API on port 3001. Running the interface alone gives a visual preview and does not provide a working full stack application.
 
-The email worker is separate from the API and frontend. To run it locally, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `PUBLIC_APP_URL` in `.env` (see [`.env.example`](.env.example)), then start it in another terminal:
+The email worker is a separate process. Configure the SMTP settings, `EMAIL_FROM`, and `PUBLIC_APP_URL` in `.env`, then run:
 
 ```sh
 npm run dev:email
 ```
 
-It polls and sends queued transactional email; it does not create SMTP credentials or send a test email on its own. Without valid SMTP configuration, delivery will fail. Local filesystem proof storage is development-only; production requires the configured private storage and scanner services. Do not put real member, payment, or banking data in local/demo environments.
+Without valid SMTP settings, queued email will not be delivered. Payment proof, matter document, and rubric uploads require the malware scanner and private storage configuration. Incomplete storage or scanning configuration intentionally prevents uploads.
 
-## First Owner and demo data
+## Owner setup and demo accounts
 
-Create the first production Owner only from a trusted machine, using the one-time CLI documented in the deployment guide:
+Create the first production Owner only from a trusted administrative environment. Use the one time command below with a restricted database connection and secure environment input for the Owner name, email, and password:
 
 ```sh
 npm run bootstrap:owner
 ```
 
-It requires a restricted `DATABASE_URL` and secure `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`, and `BOOTSTRAP_OWNER_PASSWORD` inputs. It refuses if an Owner already exists. Never expose these values in shell history or a committed file. In PowerShell, set the name and email with `$env:BOOTSTRAP_OWNER_NAME = '...'` and `$env:BOOTSTRAP_OWNER_EMAIL = '...'`; enter the password securely using the PowerShell example in [`docs/deployment.md`](docs/deployment.md), then run the command and clear the temporary environment values. The demo seed is for non-production use only:
+The command refuses to create an Owner if one already exists. Never put bootstrap credentials in source control or shell history. The [Deployment guide](docs/deployment.md) includes secure shell examples.
+
+Demo data is for local development only. Set `NODE_ENV` to a non production value and run:
 
 ```sh
 npm run seed:demo
 ```
 
-The npm script sets the explicit demo-only flag portably on Windows PowerShell, Command Prompt, macOS, and Linux. It still refuses to run with `NODE_ENV=production`. The seed creates or refreshes three local accounts and prints a newly generated password for each **once**; rerunning it rotates all three passwords. Default logins are `musa@example.test` (MEMBER), `admin@example.test` (ADMIN), and `thandi.marker@example.test` (MARKER). Use the passwords printed by the command. To keep stable local identities, set optional `DEMO_MEMBER_EMAIL`, `DEMO_ADMIN_EMAIL`, and `DEMO_MARKER_EMAIL` in `.env` before seeding. The seed publishes a sample labour task and assigns the marker; sign in as the member and submit the task to put it in the marker's queue. Seed data is disposable and must never be used in production.
+The command creates or refreshes a sample Member, Marker, Admin, and labour matter. It prints newly generated passwords once. Running it again rotates those passwords. Optional `DEMO_MEMBER_EMAIL`, `DEMO_MARKER_EMAIL`, and `DEMO_ADMIN_EMAIL` settings can set the demo identities before seeding. Never run the demo seeder against production or with real member data.
 
-## Checks and build
+## Quality checks
+
+Run the local checks with:
 
 ```sh
-npm run check                 # frontend and API TypeScript checks
-npm test                      # unit tests
-npm run build                 # production frontend build
-npm audit --audit-level=high  # dependency audit
-npm run preflight:production  # checks production environment settings; does not print values
+npm run check
+npm test
+npm run build
+npm audit
 ```
 
-`npm run test:integration` runs a destructive API/database integration suite: it truncates the schema in its target database. For a local `.env.test` workflow, copy `.env.test.example`, set its local disposable `DATABASE_URL`, run `npm run prepare:test-env` to generate valid secrets, then use `npm run db:migrate:test` and `npm run test:integration:test`; these commands load the ignored `.env.test` file. Follow the safe [ZIP test guide](docs/ZIP_TEST_GUIDE.md) for step-by-step local PostgreSQL setup, secret generation, migration, test, and cleanup. It requires `NODE_ENV=test`, a database name with a distinct `test` segment (for example `lm_legal_test`), and a local database host by default. For a verified remote disposable test database only, additionally set `ALLOW_REMOTE_TEST_DATABASE=YES`. Use only an empty, disposable database; never point it at a shared or production database. The user has reported a successful Windows run of the disposable PostgreSQL migrations and API integration suite; this is not a production-database or deployment verification.
+The integration suite connects to PostgreSQL and truncates its target database. Use only a fresh, disposable test database with a distinct test name. Never point the suite at production or a shared database. The GitHub Actions quality workflow provisions its own temporary PostgreSQL service, applies all migrations, and runs the API integration suite.
 
-## CI
+The production configuration check is:
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main`/`master`. It installs from the lockfile, audits dependencies, type-checks, runs unit tests, applies the schema to an ephemeral PostgreSQL 16 service, runs API integration tests, builds the frontend, and performs a secret scan. Protect the default branch and require the CI check before merging. CI uses disposable test data and does not require production provider secrets.
+```sh
+npm run preflight:production
+```
 
-## Current readiness
+It reports setting names only and does not print secret values. It is a configuration check, not proof that external services are reachable or correctly configured.
 
-Latest local checks after the deployment preparation: TypeScript checks, 95 unit tests, production frontend build, and `npm audit --audit-level=high` (0 vulnerabilities). The API integration suite requires a disposable PostgreSQL service; no local PostgreSQL service was listening during this pass, so the GitHub Actions run must confirm migrations and integration tests. The user also reports S15 is complete and registration verification email delivery works. Production preflight remains fail-closed without deployment configuration (database/session/app URL, encryption and cron secrets, SMTP, Supabase/private storage and malware scanner, bank instructions, and approved legal-document versions). Live production services, private storage/scanner, production cookies/pooling, and operational backup/restore are not verified. Formal privacy/retention and accessibility/security review, incident-response readiness, visual route acceptance, and reliable production email-worker operation remain launch gates. Do not use real member or payment data until the deployment gates in [`docs/deployment.md`](docs/deployment.md) have been completed.
+## Repository map
 
-## Handy project paths
+### `src/`
+React application, pages, shared interface components, and client API helpers.
 
-- `src/` — React application and views.
-- `server/` — API, email worker, bootstrap, policies, and tests.
-- `migrations/` — PostgreSQL schema migration.
-- `scanner/` — private ClamAV gateway container.
-- `docs/deployment.md` — provider setup, deployment, operational guidance, and launch gates.
-- `uploads/` — supplied product requirements and UI/coding references.
+### `server/`
+Express API, authentication, payment routes, email worker, bootstrap tools, and tests.
+
+### `migrations/`
+Versioned PostgreSQL schema changes.
+
+### `scanner/`
+Private ClamAV gateway configuration and container files.
+
+### `.github/workflows/`
+Continuous integration, database migration, and staged hosting workflows.
+
+### `docs/`
+Deployment guide, test guide, and operational documentation.
+
+### `uploads/`
+Supplied product requirements, interface specifications, and reference material.
+
+### `.env.example`
+Names and local examples for server configuration. It contains no production credentials.
+## Deployment and security
+
+Before serving real member or payment data, complete the hosted API design, configure Neon and protected GitHub environments, verify migrations and backups, test role permissions, and confirm email, private storage, scanning, scheduled work, and monitoring in staging.
+
+Never commit `.env` files, database connection strings, session secrets, mail credentials, scanning tokens, or production account data. Keep the Neon URL on the server side. Use a separate development database branch and synthetic accounts for testing.
+
+The deployment guide describes known provider settings and launch checks. The audit document records work completed and issues that remain open. Local test success does not certify a live deployment.
+
+## Project scope
+
+Tutoring, events, career services, automated marking, and AI feedback are outside the current MVP scope.
