@@ -10,6 +10,7 @@ import './a10-audit.css';
 import './a11-payments.css';
 import './a12-payment-detail.css';
 import './a13-settings.css';
+import './a16-staff-invite.css';
 import './public-ui.css';
 import './pricing-ui.css';
 import './legal-ui.css';

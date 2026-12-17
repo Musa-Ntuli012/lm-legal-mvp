@@ -20,7 +20,8 @@
     "db:migrate:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx server/migrate.ts",
     "prepare:test-env": "node scripts/prepare-test-env.mjs",
     "build": "tsc -b && vite build",
-    "check": "tsc -b && tsc -p tsconfig.server.json --noEmit"
+    "check": "tsc -b && tsc -p tsconfig.server.json --noEmit",
+    "email:doctor": "tsx server/email-doctor.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

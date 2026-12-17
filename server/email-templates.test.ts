@@ -26,3 +26,20 @@ test('E09 email-proof variant says account active without claiming prior provisi
 test('E09 renewal uses renewal subject and missing receipt values fail closed',()=>{const mail=renderEmail('PAYMENT_VERIFIED',{planName:'12 months',amount:'R699.00',reference:'LM12345678',practicalStartsAt:'2027-01-01T00:00:00.000Z',practicalEndsAt:'2028-01-01T00:00:00.000Z',isRenewal:true},'https://lm.example');assert.equal(mail.subject,'Your renewal is confirmed');assert.throws(()=>renderEmail('PAYMENT_VERIFIED',{planName:'12 months'},'https://lm.example'),/receipt_missing/)});
 
 test('contact message template safely includes sender, topic, message, and reference',()=>{const mail=renderEmail('CONTACT_MESSAGE',{contactReference:'C12AB34CD',contactName:'A <Member>',contactEmail:'person@example.co.za',contactTopic:'Something else',contactMessage:'Please help with my account.'},'https://lm.example');assert.match(mail.subject,/Contact message C12AB34CD/);assert.match(mail.text,/From A <Member> <person@example.co.za>/);assert.match(mail.text,/Please help with my account/);assert.match(mail.html,/A &lt;Member&gt;/);assert.match(mail.text,/Reference: C12AB34CD/)})
+
+test('a loopback origin may send real mail during development but never in production',()=>{
+  const payload={token:'abc',role:'Marker',recipientEmail:'marker@example.test',inviterName:'Owner'};
+  const previous=process.env.NODE_ENV;
+  try{
+    process.env.NODE_ENV='development';
+    const local=renderEmail('STAFF_INVITE',payload,'http://localhost:5173/');
+    assert.equal(local.text.includes('Set up my account: http://localhost:5173/invite/abc'),true);
+    assert.equal(local.text.includes('//invite'),false);
+    assert.throws(()=>renderEmail('STAFF_INVITE',payload,'http://insecure.example'),/staff_invite_base_url_must_be_https/);
+    process.env.NODE_ENV='production';
+    assert.throws(()=>renderEmail('STAFF_INVITE',payload,'http://localhost:5173/'),/staff_invite_base_url_must_be_https/);
+    assert.match(renderEmail('STAFF_INVITE',payload,'https://lm.example').text,/https:\/\/lm\.example\/invite\/abc/);
+  }finally{
+    if(previous===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous;
+  }
+});

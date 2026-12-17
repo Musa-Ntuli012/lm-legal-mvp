@@ -87,9 +87,10 @@ See [Deployment guide](docs/deployment.md) and [Security and deployment audit](S
 
 ## Requirements
 
-* Node.js version 22 is recommended for local development and GitHub Actions
+* Node.js version 22 is recommended for local development and GitHub Actions. The `.nvmrc` and `.node-version` files both pin 22
 * npm
 * PostgreSQL for the API, migrations, and integration tests
+* A working C++ build toolchain on Windows. The native `argon2` module compiles from source when no matching prebuilt binary is available, so a newer Node.js release or an ARM device may need the Desktop development with C++ workload and a Windows SDK. See [Local install troubleshooting](docs/local-install-troubleshooting.md)
 
 ## Local setup
 
@@ -99,6 +100,8 @@ Install the locked dependencies and copy the example configuration:
 npm ci
 cp .env.example .env
 ```
+
+If `npm ci` fails while building `argon2` on Windows, the C++ build toolchain is incomplete or no prebuilt binary matches your Node.js version or chip architecture. [Local install troubleshooting](docs/local-install-troubleshooting.md) lists the confirmations and fixes. Do not skip the error or replace the password hashing library to work around it.
 
 Set `DATABASE_URL` to a development database. Set `SESSION_SECRET` to a random value of at least 32 characters. Set `EMAIL_TOKEN_ENCRYPTION_KEY` to 32 random bytes represented by 64 hexadecimal characters. The API also requires a valid database connection before it can start.
 
@@ -126,7 +129,7 @@ The email worker is a separate process. Configure the SMTP settings, `EMAIL_FROM
 npm run dev:email
 ```
 
-Without valid SMTP settings, queued email will not be delivered. Payment proof, matter document, and rubric uploads require the malware scanner and private storage configuration. Incomplete storage or scanning configuration intentionally prevents uploads.
+Without valid SMTP settings, queued email will not be delivered. The API only queues mail in PostgreSQL, so the worker must stay running for anything to arrive. If delivery stops, run `npm run email:doctor` for configuration, outbox, and SMTP checks, and see [Email troubleshooting](docs/email-troubleshooting.md). Payment proof, matter document, and rubric uploads require the malware scanner and private storage configuration. Incomplete storage or scanning configuration intentionally prevents uploads.
 
 ## Owner setup and demo accounts
 
@@ -158,6 +161,15 @@ npm audit
 ```
 
 The integration suite connects to PostgreSQL and truncates its target database. Use only a fresh, disposable test database with a distinct test name. Never point the suite at production or a shared database. The GitHub Actions quality workflow provisions its own temporary PostgreSQL service, applies all migrations, and runs the API integration suite.
+
+Email delivery checks are:
+
+```sh
+npm run email:doctor
+npm run email:doctor -- --send you@example.com
+```
+
+The first command reports configuration presence, outbox state, and an SMTP connection test. The second also sends one direct test message. Neither prints secret values. See [Email troubleshooting](docs/email-troubleshooting.md).
 
 The production configuration check is:
 

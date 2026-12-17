@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marks by week chart preview</title>
+<style>
+  :root{
+    --canvas:#0B1017;--raised:#111823;--sunken:#172130;
+    --ink:#ECE7DB;--text-secondary:#B4B0A4;--text-muted:#8E8B80;
+    --brass:#C8A56A;--hairline:rgba(236,231,219,.10);
+    --font-sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+    --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--font-sans);padding:32px}
+  .wrap{max-width:1240px;margin:0 auto;display:grid;gap:24px}
+  h1{font:700 28px/1.15 var(--font-sans);margin:0}
+  h2{font:600 22px/1.2 var(--font-sans);margin:0;color:var(--ink)}
+  .note{margin:0;color:var(--text-muted);font:14px/1.5 var(--font-sans)}
+  .progress-card,.marks-chart-card{border:1px solid var(--hairline);border-radius:16px;background:var(--raised)}
+  .marks-chart-card{display:grid;gap:14px;max-width:none;padding:20px}
+  .marks-chart{display:block;padding:18px 20px 16px;border-radius:12px;background:var(--sunken)}
+  .marks-chart-plot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
+  .marks-chart-axis{grid-area:1/1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;color:var(--text-muted);font:11px/1 var(--font-mono);font-variant-numeric:tabular-nums}
+  .marks-chart-axis i{font-style:normal}
+  .marks-chart-bars{grid-area:1/2;height:220px;display:flex;align-items:flex-end;justify-content:flex-start;gap:18px;padding:0 8px;border-bottom:1px solid var(--hairline);border-left:1px solid var(--hairline);background-image:repeating-linear-gradient(to top,var(--hairline) 0 1px,transparent 1px 25%)}
+  .marks-chart-column{min-width:0;flex:1 1 0;max-width:96px;height:100%;display:flex;align-items:flex-end;justify-content:center}
+  .marks-chart-bar{width:min(100%,46px);min-height:6px;border:0;border-radius:6px 6px 0 0;background:var(--brass);cursor:pointer;display:block}
+  .marks-chart-labels{grid-area:2/2;display:flex;justify-content:flex-start;gap:18px;padding:0 8px}
+  .marks-chart-label{min-width:0;flex:1 1 0;max-width:96px;display:grid;justify-items:center;gap:2px}
+  .marks-chart-label small{color:var(--text-muted);font:12px/1.2 var(--font-mono)}
+  .marks-chart-label>span{font:12px/1.2 var(--font-mono);color:var(--text-secondary);font-variant-numeric:tabular-nums}
+  .marks-chart-caption{margin:0;color:var(--text-muted);font:13px/1.45 var(--font-sans)}
+  .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .metric{border:1px solid var(--hairline);border-radius:16px;background:var(--raised);padding:24px;display:grid;gap:6px}
+  .metric small{font:500 13px/1.3 var(--font-mono);letter-spacing:.03em;color:var(--text-muted)}
+  .metric b{font:700 40px/1 var(--font-sans);font-variant-numeric:tabular-nums}
+  .metric span{font:14px/1.4 var(--font-sans);color:var(--text-secondary)}
+  @media(max-width:767px){.row{grid-template-columns:1fr}.marks-chart{padding:14px 14px 12px}.marks-chart-bars{height:180px}.marks-chart-bars,.marks-chart-labels{gap:10px}.marks-chart-label small,.marks-chart-label>span{font-size:10px}.marks-chart-axis{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Marks by week chart preview</h1>
+    <p class="note">Static preview of the updated chart layout. Bar heights use the same percentage scale as the application.</p>
+  </div>
+
+  <div class="row">
+    <div class="metric"><small>SUBMITTED</small><b>1 of 3</b><span>Matters sent for marking</span></div>
+    <div class="metric"><small>AVERAGE MARK</small><b>8.3 / 20</b><span>Published marks only</span></div>
+    <div class="metric"><small>ON TIME</small><b>1 of 1</b><span>Submissions before the deadline</span></div>
+  </div>
+
+  <section class="progress-card marks-chart-card">
+    <h2>Marks by week</h2>
+    <div class="marks-chart" role="img" aria-label="Bar chart of marks by week: Week 7, 8.3 out of 20">
+      <div class="marks-chart-plot">
+        <span class="marks-chart-axis" aria-hidden="true"><i>20</i><i>15</i><i>10</i><i>5</i><i>0</i></span>
+        <div class="marks-chart-bars">
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:42%" aria-label="Week 7: 8.3 out of 20" title="8.3 / 20"></button></div>
+        </div>
+        <div class="marks-chart-labels">
+          <div class="marks-chart-label"><small>W7</small><span>8.3 / 20</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="marks-chart-caption">Published marks shown in week order. Your table below includes every matter.</p>
+  </section>
+
+  <section class="progress-card marks-chart-card">
+    <h2>Marks by week with several published marks</h2>
+    <div class="marks-chart" role="img" aria-label="Bar chart of marks by week across six matters">
+      <div class="marks-chart-plot">
+        <span class="marks-chart-axis" aria-hidden="true"><i>20</i><i>15</i><i>10</i><i>5</i><i>0</i></span>
+        <div class="marks-chart-bars">
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:60%" title="12.0 / 20"></button></div>
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:42%" title="8.3 / 20"></button></div>
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:78%" title="15.5 / 20"></button></div>
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:51%" title="10.2 / 20"></button></div>
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:88%" title="17.6 / 20"></button></div>
+          <div class="marks-chart-column"><button type="button" class="marks-chart-bar" style="height:69%" title="13.8 / 20"></button></div>
+        </div>
+        <div class="marks-chart-labels">
+          <div class="marks-chart-label"><small>W1</small><span>12.0 / 20</span></div>
+          <div class="marks-chart-label"><small>W2</small><span>8.3 / 20</span></div>
+          <div class="marks-chart-label"><small>W3</small><span>15.5 / 20</span></div>
+          <div class="marks-chart-label"><small>W4</small><span>10.2 / 20</span></div>
+          <div class="marks-chart-label"><small>W5</small><span>17.6 / 20</span></div>
+          <div class="marks-chart-label"><small>W6</small><span>13.8 / 20</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="marks-chart-caption">The chart card now uses the full content width, matching the matters table beneath it.</p>
+  </section>
+</div>
+</body>
+</html>
