@@ -65,27 +65,27 @@ Run these in order. Steps 1 to 3 can be done today without touching Cloudflare.
 
 `.env.example` is the full list, grouped by area, and says for each name whether it is a Worker secret, a plain Worker var, or local only. `npm run check:env` keeps that file, the server code and the Worker forwarding list in sync, and CI runs it.
 
+For the deployment itself there is a dedicated file, `.env.cloudflare`, copied from `.env.cloudflare.example`. Every line ends with `# SECRET` or `# VAR`, and `npm run cloudflare:push` reads that marker: secrets are pushed with `wrangler secret put` when you add `--apply`, variables are never pushed and are compared against the committed `vars` block instead. Without `--apply` it only prints the plan, so it is safe to run first. It also refuses to push anything still holding a `REPLACE_ME` placeholder, prints secret lengths instead of values, and fails when a name is marked with the wrong kind.
+
 Pushed with `npx wrangler@4 secret put NAME`, because the value is a credential:
 
-`DATABASE_URL`, `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_TOKEN_ENCRYPTION_KEY`, `MFA_SECRET_ENCRYPTION_KEY`, `MALWARE_SCAN_TOKEN`, `CRON_SECRET`, `BREVO_INBOUND_WEBHOOK_TOKEN`, `BREVO_EMAIL_EVENTS_TOKEN`
+`DATABASE_URL`, `SESSION_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_TOKEN_ENCRYPTION_KEY`, `MFA_SECRET_ENCRYPTION_KEY`, `MALWARE_SCAN_TOKEN`, `CRON_SECRET`, `BREVO_INBOUND_WEBHOOK_TOKEN`, `BREVO_EMAIL_EVENTS_TOKEN`
 
-Plain Worker vars, already listed in the `vars` block of `wrangler.jsonc` where they have safe defaults, or left blank there for you to fill in: `NODE_ENV`, `PAYMENT_STORAGE_PROVIDER`, `PAYMENT_PROOF_BUCKET`, `PG_POOL_MAX`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `EMAIL_FROM`, `SUPPORT_EMAIL`, `PROOF_EMAIL_ADDRESS`, `FEEDBACK_TARGET`, `EMAIL_WORKER_POLL_MS`, `PUBLIC_APP_URL`, `MALWARE_SCAN_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, the five bank detail names, `TERMS_VERSION`, `PRIVACY_VERSION`, `LEGAL_DOCUMENTS_APPROVED`
+Plain Worker vars, already listed in the `vars` block of `wrangler.jsonc` where they have safe defaults, or left blank there for you to fill in: `SUPABASE_URL`, `NODE_ENV`, `PAYMENT_STORAGE_PROVIDER`, `PAYMENT_PROOF_BUCKET`, `PG_POOL_MAX`, `DATABASE_SSL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `EMAIL_FROM`, `SUPPORT_EMAIL`, `PROOF_EMAIL_ADDRESS`, `FEEDBACK_TARGET`, `EMAIL_WORKER_POLL_MS`, `PUBLIC_APP_URL`, `MALWARE_SCAN_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, the five bank detail names, `TERMS_VERSION`, `PRIVACY_VERSION`, `LEGAL_DOCUMENTS_APPROVED`
 
-Never set in the container: `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`, `SEED_DEMO_DATA`, `ENABLE_DEV_MEMBERSHIP_SIMULATION`, `ALLOW_REMOTE_TEST_DATABASE`, `PAYMENT_PROOF_DIR`, `CLAMD_HOST`, `CLAMD_PORT`. The check script enforces that list, so a name cannot silently vanish from the container.
+`SUPABASE_URL` is a variable and not a secret on purpose: it is public project information. Only the service role key is a credential. Never set in the container: `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`, `SEED_DEMO_DATA`, `ENABLE_DEV_MEMBERSHIP_SIMULATION`, `ALLOW_REMOTE_TEST_DATABASE`, `PAYMENT_PROOF_DIR`, `CLAMD_HOST`, `CLAMD_PORT`. The check script enforces that list, so a name cannot silently vanish from the container.
 
 ### 4. Secrets for the Worker
 
 Every name in `CONTAINER_ENV` in `worker/index.ts` is copied from the Worker into the API container. Put the real values in the Worker, not in `wrangler.jsonc`:
 
 ```bash
-npx wrangler@4 secret put DATABASE_URL
-npx wrangler@4 secret put SESSION_SECRET
-npx wrangler@4 secret put SUPABASE_SERVICE_ROLE_KEY
-npx wrangler@4 secret put SUPABASE_URL
-npx wrangler@4 secret put SMTP_PASSWORD
-npx wrangler@4 secret put MALWARE_SCAN_TOKEN
-npx wrangler@4 secret put CRON_SECRET
+cp .env.cloudflare.example .env.cloudflare   # fill in the values
+npm run cloudflare:push                      # prints the plan, changes nothing
+npm run cloudflare:push -- --apply           # pushes the SECRET lines
 ```
+
+That replaces typing `wrangler secret put` seven times. Variables are not pushed, because they belong in `wrangler.jsonc`: when the file and the committed block differ, the script names the variable and both values so you can edit the block.
 
 `MALWARE_SCAN_TOKEN` must be at least 32 characters, because the scanner gateway refuses to start otherwise. Set `MALWARE_SCAN_URL` to `https://YOUR-HOST/internal/scan` once the hostname exists.
 
@@ -124,6 +124,7 @@ Verified:
 - `wrangler deploy --dry-run` accepted `wrangler.jsonc`: the two durable object bindings, the `v1` migration tag, both container definitions and the cron triggers all parsed and bundled. To get past the image step in a sandbox without Docker the two `image` values were temporarily pointed at a published registry reference, which validates the rest of the configuration.
 - `npm audit --audit-level=high` is clean with the added dev dependencies, which is why `wrangler` is called through `npx`.
 - `npm run check:env` reports 47 documented variables, 37 forwarded to the container, 11 deliberately container local, with no drift.
+- `npm run cloudflare:push` was tested against a filled file. It separated 2 secrets from 11 variables, printed secret lengths rather than values, reported a variable that differed from `wrangler.jsonc`, and refused a name marked with the wrong kind. Nothing was pushed, because there are no Cloudflare credentials here.
 - `npm run check:docker` resolves all 10 `COPY` sources across both Dockerfiles against their own directories, and fails when the old `scanner/...` path is put back.
 - The production preflight was run against a Supabase shaped environment. It rejects a `DATABASE_URL` without `sslmode=verify-full` (verified that `pg` sets `ssl` to `false` in that case, which means plaintext), a `SUPABASE_URL` from another project, a scan URL on the application host that is not `/internal/scan`, and two secrets holding the same value. Twelve preflight tests pass.
 

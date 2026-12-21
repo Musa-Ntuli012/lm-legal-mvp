@@ -69,11 +69,14 @@
     "PAYMENT_STORAGE_PROVIDER": "supabase",
     "PAYMENT_PROOF_BUCKET": "payment-proofs",
     "PG_POOL_MAX": "2",
+    // Leave blank. The sslmode in DATABASE_URL governs TLS.
+    "DATABASE_SSL": "",
     "SMTP_PORT": "587",
     "SMTP_SECURE": "false",
     "EMAIL_WORKER_POLL_MS": "2000",
     // Fill these in for your organisation and hostname.
     "PUBLIC_APP_URL": "",
+    "SUPABASE_URL": "",
     "MALWARE_SCAN_URL": "",
     "SMTP_HOST": "",
     "EMAIL_FROM": "",
