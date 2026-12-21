@@ -1,0 +1,97 @@
+{
+  // Cloudflare Worker + two containers.
+  // Worker serves ./dist (the React site) and proxies /api/* to the API container.
+  // Secrets are never stored here: use `wrangler secret put <NAME>` for each name
+  // listed in worker/index.ts (CONTAINER_ENV).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lm-legal",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Without this the asset layer answers /api/* with index.html and the
+    // Worker never sees the request.
+    "run_worker_first": ["/api/*", "/internal/*"]
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  "containers": [
+    {
+      "class_name": "ApiContainer",
+      "image": "./Dockerfile.api",
+      "max_instances": 1,
+      "instance_type": "basic"
+    },
+    {
+      "class_name": "ScannerContainer",
+      "image": "./scanner/Dockerfile",
+      "max_instances": 1,
+      // ClamAV keeps the signature database in memory: roughly 1 to 1.5 GB.
+      "instance_type": "standard-1"
+    }
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      {"name": "API", "class_name": "ApiContainer"},
+      {"name": "SCANNER", "class_name": "ScannerContainer"}
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ApiContainer", "ScannerContainer"]
+    }
+  ],
+
+  "triggers": {
+    // Hourly audit chain check, daily task reminders. Both routes require
+    // `Authorization: Bearer $CRON_SECRET`, set by the Worker's scheduled handler.
+    "crons": ["0 * * * *", "0 5 * * *"]
+  },
+
+  // Non secret configuration. Credentials go through `wrangler secret put`
+  // instead; see the "Environment surfaces" section of
+  // docs/deploy-cloudflare-containers.md. Blank values are simply not passed to
+  // the container, and production preflight reports anything still missing.
+  "vars": {
+    "NODE_ENV": "production",
+    "PAYMENT_STORAGE_PROVIDER": "supabase",
+    "PAYMENT_PROOF_BUCKET": "payment-proofs",
+    "PG_POOL_MAX": "2",
+    "SMTP_PORT": "587",
+    "SMTP_SECURE": "false",
+    "EMAIL_WORKER_POLL_MS": "2000",
+    // Fill these in for your organisation and hostname.
+    "PUBLIC_APP_URL": "",
+    "MALWARE_SCAN_URL": "",
+    "SMTP_HOST": "",
+    "EMAIL_FROM": "",
+    "SUPPORT_EMAIL": "",
+    "PROOF_EMAIL_ADDRESS": "",
+    "FEEDBACK_TARGET": "",
+    "COMPANY_NAME": "",
+    "COMPANY_ADDRESS": "",
+    "BANK_NAME": "",
+    "BANK_ACCOUNT_NAME": "",
+    "BANK_ACCOUNT_NUMBER": "",
+    "BANK_BRANCH_CODE": "",
+    "BANK_ACCOUNT_TYPE": "",
+    "TERMS_VERSION": "",
+    "PRIVACY_VERSION": "",
+    "LEGAL_DOCUMENTS_APPROVED": "false"
+  },
+
+  // Uncomment and set your zone once the domain is on Cloudflare.
+  // "routes": [
+  //   {"pattern": "app.example.com", "custom_domain": true}
+  // ]
+}

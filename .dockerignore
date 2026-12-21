@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-server
+.git
+.github
+.wrangler
+.wrangler-dry-run
+*.zip
+*.log
+docs
+previews
+server/**/*.test.ts
+.env
+.env.*

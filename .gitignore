@@ -10,3 +10,12 @@ coverage/
 .vscode/
 .idea/
 .turbo/
+
+# Cloudflare tooling output and local Worker secrets
+.wrangler/
+.wrangler-dry-run/
+.dev.vars
+.dev.vars.*
+
+# Compiled server output for the API container
+dist-server/

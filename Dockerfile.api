@@ -1,0 +1,32 @@
+# API image for Cloudflare Containers and any other container host.
+# The React build is served by the Worker, so this image contains the API only.
+
+FROM node:22-bookworm-slim AS build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.server.json tsconfig.server.build.json ./
+COPY server ./server
+RUN npx tsc -p tsconfig.server.build.json \
+    && npm prune --omit=dev
+
+FROM node:22-bookworm-slim AS runtime
+ENV NODE_ENV=production \
+    API_PORT=3001
+WORKDIR /app
+RUN mkdir -p /app/private && chown -R node:node /app/private
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist-server ./dist-server
+COPY docker/start.sh ./start.sh
+RUN chmod 0555 ./start.sh && chown -R node:node /app
+USER node
+EXPOSE 3001
+# Liveness only: the port answers. /api/health also runs SELECT 1, so using it
+# here would mark the container unhealthy whenever the database is briefly down.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD node -e "import('node:net').then(({connect})=>{const s=connect(3001,'127.0.0.1');s.on('connect',()=>{s.destroy();process.exit(0)});s.on('error',()=>process.exit(1))})"
+CMD ["./start.sh"]

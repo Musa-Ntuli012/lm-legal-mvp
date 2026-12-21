@@ -1,0 +1,65 @@
+name: Production database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type APPLY to run the versioned migrations against the configured production database
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmation == 'APPLY' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check the database target without printing credentials
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL || secrets.NEON_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          const value = process.env.DATABASE_URL;
+          if (!value) {
+            throw new Error('Set PRODUCTION_DATABASE_URL in the protected production environment.');
+          }
+          let target;
+          try {
+            target = new URL(value);
+          } catch {
+            throw new Error('The production database URL is not a valid PostgreSQL URL.');
+          }
+          const approved = ['.supabase.co', '.supabase.com', '.neon.tech'];
+          if (!['postgres:', 'postgresql:'].includes(target.protocol)) {
+            throw new Error('Refusing migration: the URL must use the postgres protocol.');
+          }
+          if (!approved.some((suffix) => target.hostname.endsWith(suffix))) {
+            throw new Error('Refusing migration: the host is not an approved hosted PostgreSQL provider.');
+          }
+          if (['localhost', '127.0.0.1', '::1'].includes(target.hostname)) {
+            throw new Error('Refusing migration: the target looks like a local database.');
+          }
+          console.log(`Approved database host: ${target.hostname}. Credentials are not displayed.`);
+          NODE
+      - name: Apply versioned migrations
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL || secrets.NEON_DATABASE_URL }}
+          DATABASE_SSL: verify-full
+        run: npm run db:migrate
+      - name: Report the resulting schema state
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL || secrets.NEON_DATABASE_URL }}
+          DATABASE_SSL: verify-full
+        run: npm run db:doctor

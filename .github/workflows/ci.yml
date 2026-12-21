@@ -52,6 +52,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Type check
         run: npm run check
+      - name: Environment documentation in sync with the code
+        run: npm run check:env
       - name: Unit tests
         run: npm test
       - name: Apply versioned PostgreSQL migrations
@@ -72,6 +74,46 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 1
+
+  api-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API container image
+        run: docker build -f Dockerfile.api -t lm-api:ci .
+      - name: Container refuses to start without the session secret
+        run: |
+          if docker run --rm \
+              -e NODE_ENV=production \
+              -e DATABASE_URL="postgresql://postgres:pw@127.0.0.1:5999/postgres?sslmode=verify-full" \
+              lm-api:ci; then
+            echo "The API started without SESSION_SECRET"
+            exit 1
+          fi
+      - name: Container boots and fails closed when the database is unreachable
+        run: |
+          docker run -d --name lm-api -p 3001:3001 \
+            -e NODE_ENV=production \
+            -e "SESSION_SECRET=$(openssl rand -hex 32)" \
+            -e "DATABASE_URL=postgresql://postgres:pw@127.0.0.1:5999/postgres?sslmode=verify-full" \
+            lm-api:ci
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /tmp/health.json -w '%{http_code}' http://127.0.0.1:3001/api/health || true)
+            if [ "$code" = "200" ]; then
+              echo "Health check passed, but the database is unreachable"
+              exit 1
+            fi
+            if [ "$code" = "500" ] && grep -q internal_error /tmp/health.json; then
+              echo "API answered /api/health and failed closed with $code"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs lm-api
+          exit 1
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs lm-api || true
 
   deploy-pages:
     needs: quality

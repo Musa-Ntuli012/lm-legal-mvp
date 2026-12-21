@@ -60,7 +60,7 @@ React, TypeScript, and Vite build the browser application and production assets.
 Express and TypeScript provide authentication, task, membership, payment, and account endpoints.
 
 ### Database
-PostgreSQL with the `pg` driver stores application records, audit events, rate limits, and sessions. Neon is the intended hosted database provider. The code accepts a server side `DATABASE_URL`, and local use with a Neon connection has been reported to work.
+PostgreSQL with the `pg` driver stores application records, audit events, rate limits, and sessions. Supabase Postgres is the intended hosted database provider. The code accepts a server side `DATABASE_URL`, and local use with a Supabase connection string has been reported to work.
 
 ### Authentication and security
 Express sessions, a PostgreSQL session store, and Argon2id support account security. Zod validates API request data. Helmet, CSRF tokens, persistent rate limits, and staff multi factor authentication protect sensitive operations.
@@ -69,21 +69,21 @@ Express sessions, a PostgreSQL session store, and Argon2id support account secur
 An encrypted PostgreSQL outbox and Nodemailer SMTP support queued account and product notifications.
 
 ### Private files and scanning
-Supabase Storage currently holds payment proofs, matter documents, and rubric files while a storage migration is deferred. A private ClamAV gateway scans permitted uploads before storage. Uploads fail closed if scanning is unavailable.
+Supabase Storage holds payment proofs, matter documents, and rubric files in a private bucket beside the database. A private ClamAV gateway scans permitted uploads before storage. Uploads fail closed if scanning is unavailable.
 
 ### Hosting and automation
-Cloudflare Pages is the planned static asset host. The API hosting runtime is still undecided and has not been implemented or verified. GitHub Actions runs checks, migrations, tests, builds, dependency auditing, and secret scanning.
-The system uses a server side PostgreSQL connection. The browser does not connect directly to Neon. Database credentials and other service secrets must never be exposed through frontend build variables.
+The hosting shape is decided and scaffolded: a Cloudflare Worker serves the built site and forwards `/api/*` to the Express server in a container, with Supabase for the database and private files. The code exists and type checks, but nothing has been deployed and no container has run on Cloudflare. GitHub Actions runs checks, migrations, tests, image builds, dependency auditing, and secret scanning.
+The system uses a server side PostgreSQL connection. The browser does not connect directly to Supabase. Database credentials and other service secrets must never be exposed through frontend build variables.
 
 ## Hosting status
 
-The current codebase is not ready for a complete Cloudflare production deployment. The frontend calls same origin `/api` endpoints, but a compatible hosted API runtime and routing are not yet in place. Hosting the static interface alone will not make sign in or data backed features work.
+The runtime is chosen, not proven. `Dockerfile.api`, `worker/index.ts` and `wrangler.jsonc` exist, `wrangler deploy --dry-run` accepts the configuration, and the compiled server has been booted locally. Three things are still unverified: an actual container start on Cloudflare, outbound SMTP on port 587 from that container, and the ClamAV scanner under Cloudflare's memory limits. The API has never served `/api` on a public hostname, so `CLOUDFLARE_API_READY` stays unset. Hosting the static interface alone will not make sign in or data backed features work.
 
-The application connects to PostgreSQL through `DATABASE_URL`. Local use with a Neon connection string has been reported to work. The GitHub workflow for Neon migrations is separate from the application runtime and uses the protected `NEON_DATABASE_URL` secret. Review the deployment guide before configuring any production environment.
+The application connects to PostgreSQL through `DATABASE_URL`. Local use with a Supabase connection string has been reported to work. The production migration workflow is separate from the application runtime and uses the protected `PRODUCTION_DATABASE_URL` secret. Review the deployment guide before configuring any production environment.
 
-Private file storage remains on Supabase for now. Do not remove its private bucket or credentials until a replacement has been chosen, migrated, and verified.
+Private file storage runs on Supabase Storage as well, so the database and the private buckets live in one project with one set of credentials. Payment proofs, rubrics and matter documents sit in a private bucket and are served only through authenticated API routes. Storage is scanned before every write and refuses uploads when scanning is unavailable.
 
-See [Deployment guide](docs/deployment.md) and [Security and deployment audit](SECURITY_RBAC_DEPLOYMENT_AUDIT.md) for current readiness, outstanding work, and operational safeguards.
+See [Deployment guide](docs/deployment.md), the [Cloudflare Containers setup](docs/deploy-cloudflare-containers.md) and [Security and deployment audit](SECURITY_RBAC_DEPLOYMENT_AUDIT.md) for current readiness, outstanding work, and operational safeguards.
 
 ## Requirements
 
@@ -203,12 +203,12 @@ Deployment guide, test guide, and operational documentation.
 Supplied product requirements, interface specifications, and reference material.
 
 ### `.env.example`
-Names and local examples for server configuration. It contains no production credentials.
+Every variable the server and the Worker read, grouped by area, with notes on which ones are Cloudflare Worker secrets, which are plain Worker vars, and which are local only. It contains no production credentials. `npm run check:env` fails when the file and the code drift apart, including when a variable the API container needs is missing from the Worker's forwarding list.
 ## Deployment and security
 
-Before serving real member or payment data, complete the hosted API design, configure Neon and protected GitHub environments, verify migrations and backups, test role permissions, and confirm email, private storage, scanning, scheduled work, and monitoring in staging.
+Before serving real member or payment data, complete the hosted API design, configure Supabase and protected GitHub environments, verify migrations and backups, test role permissions, and confirm email, private storage, scanning, scheduled work, and monitoring in staging.
 
-Never commit `.env` files, database connection strings, session secrets, mail credentials, scanning tokens, or production account data. Keep the Neon URL on the server side. Use a separate development database branch and synthetic accounts for testing.
+Never commit `.env` files, database connection strings, session secrets, mail credentials, scanning tokens, or production account data. Keep the database URL on the server side. Use a separate development database and synthetic accounts for testing.
 
 The deployment guide describes known provider settings and launch checks. The audit document records work completed and issues that remain open. Local test success does not certify a live deployment.
 

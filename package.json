@@ -20,8 +20,14 @@
     "db:migrate:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx server/migrate.ts",
     "prepare:test-env": "node scripts/prepare-test-env.mjs",
     "build": "tsc -b && vite build",
-    "check": "tsc -b && tsc -p tsconfig.server.json --noEmit",
-    "email:doctor": "tsx server/email-doctor.ts"
+    "check": "tsc -b && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.worker.json",
+    "email:doctor": "tsx server/email-doctor.ts",
+    "db:doctor": "tsx server/db-doctor.ts",
+    "storage:doctor": "tsx server/storage-doctor.ts",
+    "build:server": "tsc -p tsconfig.server.build.json",
+    "deploy:dry": "npx wrangler@4 deploy --dry-run --outdir .wrangler-dry-run",
+    "deploy": "npx wrangler@4 deploy",
+    "check:env": "node scripts/check-env.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
@@ -44,6 +50,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/containers": "^0.3.7",
+    "@cloudflare/workers-types": "^4.20260702.1",
     "@types/connect-pg-simple": "^7.0.3",
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.19.0",

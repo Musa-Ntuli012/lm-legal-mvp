@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invitation page preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans)}
+:root{color-scheme:light;--canvas:#F7F3EC;--raised:#FDFBF7;--sunken:#E9E1CD;--ink:#0B1726;--text-secondary:#3E4A5A;--text-muted:#566170;--brass:#7A5A1E;--primary:#14263F;--on-primary:#F7F3EC;--control-border:#8A8577;--hairline:rgba(11,23,38,.12);--error:#A32A2A;--success:#1F6B4A;--warning:#8A5A00;--info:#1F4E79;--font-sans:-apple-system,"Segoe UI",system-ui,sans-serif;--font-mono:ui-monospace,SFMono-Regular,monospace;--focus-ring:#7A5A1E}
+.eyebrow{font:700 11px/1 var(--font-mono);letter-spacing:.14em;color:var(--text-muted);margin:14px 0 0;text-transform:uppercase}
+.button{border:1px solid transparent;background:var(--raised);color:var(--ink);cursor:pointer}
+.button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.auth-spinner-icon{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.previewbar{display:flex;gap:16px;flex-wrap:wrap;padding:18px 24px;background:#14263F;color:#F7F3EC;font:600 13px/1.4 var(--font-sans)}
+.previewbar b{color:#C8A56A}
+.ico{width:18px;height:18px;flex:none}
+/* A16 : staff and student invitation acceptance */
+
+.invite-page{
+  min-height:100vh;
+  padding:48px 24px 64px;
+  background:var(--canvas);
+  color:var(--ink);
+  font-family:var(--font-sans);
+}
+.invite-page[data-invite-theme="dark"]{
+  color-scheme:dark;
+  --canvas:#0B1017;--raised:#111823;--sunken:#172130;
+  --ink:#ECE7DB;--text-secondary:#B4B0A4;--text-muted:#8E8B80;
+  --brass:#C8A56A;--primary:#C8A56A;--on-primary:#0B1017;
+  --control-border:#6F7886;--hairline:rgba(236,231,219,.10);
+  --error:#F08A8A;--success:#6CCBA0;--warning:#E3B35A;
+  background:var(--canvas);color:var(--ink);
+}
+.invite-shell{
+  width:100%;
+  max-width:1040px;
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(300px,360px);
+  align-items:start;
+  gap:24px;
+}
+.invite-card{
+  background:var(--raised);
+  border:1px solid var(--hairline);
+  border-radius:20px;
+  padding:32px;
+  min-width:0;
+}
+.invite-back{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin:0 0 20px;
+  padding:0;
+  border:0;
+  background:none;
+  color:var(--text-secondary);
+  font:600 13px/1 var(--font-sans);
+  cursor:pointer;
+}
+.invite-back:hover{color:var(--ink)}
+.invite-brand-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:22px;
+  font:700 15px/1 var(--font-sans);
+  letter-spacing:.02em;
+}
+.invite-mark{
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:var(--brass);
+  color:var(--canvas);
+}
+.invite-card h1{
+  margin:6px 0 0;
+  font:700 30px/1.15 var(--font-sans);
+  letter-spacing:-.02em;
+}
+.invite-lede{
+  margin:10px 0 0;
+  color:var(--text-secondary);
+  font:15px/1.55 var(--font-sans);
+  max-width:56ch;
+}
+.invite-loading{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:18px 0 0;
+  color:var(--text-secondary);
+  font:15px/1.5 var(--font-sans);
+}
+.invite-alert{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin:18px 0 0;
+  padding:14px 16px;
+  border-radius:12px;
+  border:1px solid var(--hairline);
+  font:14px/1.5 var(--font-sans);
+}
+.invite-alert.error{
+  border-color:color-mix(in srgb,var(--error) 45%,transparent);
+  background:color-mix(in srgb,var(--error) 10%,transparent);
+  color:var(--ink);
+}
+.invite-alert svg{flex:none;margin-top:1px;color:var(--error)}
+.invite-alert small{
+  display:block;
+  margin-top:6px;
+  color:var(--text-muted);
+  font:12px/1.4 var(--font-mono);
+}
+.invite-form{display:grid;gap:4px;margin-top:22px}
+.invite-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.invite-form .form-label{margin:12px 0;font:600 13px/1.4 var(--font-sans);letter-spacing:.02em;color:var(--text-secondary)}
+.invite-form .form-label input,
+.invite-form .form-label select{
+  height:46px;
+  border-radius:12px;
+  border:1px solid var(--control-border);
+  background:var(--raised);
+  color:var(--ink);
+  font:16px/1.4 var(--font-sans);
+  padding:0 12px;
+}
+.invite-form .form-label input:focus-visible,
+.invite-form .form-label select:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
+.invite-form .form-label small{font:12px/1.5 var(--font-sans);color:var(--text-muted);letter-spacing:0}
+.invite-password{position:relative;display:grid}
+.invite-password>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none}
+.invite-password input{padding-left:36px!important;padding-right:46px!important}
+.invite-eye{
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border:0;
+  border-radius:10px;
+  background:none;
+  color:var(--text-secondary);
+  cursor:pointer;
+}
+.invite-eye:hover{background:var(--sunken);color:var(--ink)}
+.invite-check{color:var(--text-muted)}
+.invite-check.ok{color:var(--success)}
+.invite-submit{
+  width:100%;
+  min-height:50px;
+  margin-top:14px;
+  border-radius:12px;
+  font:600 15px/1 var(--font-sans);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+.invite-submit:disabled{opacity:.55;cursor:not-allowed}
+.invite-legal{
+  margin:12px 0 0;
+  color:var(--text-muted);
+  font:12px/1.5 var(--font-sans);
+  text-align:center;
+}
+.invite-brief{
+  padding:28px;
+  border-radius:20px;
+  background:#14263F;
+  color:#F7F3EC;
+  border:1px solid rgba(247,243,236,.12);
+}
+.invite-brief .eyebrow{color:#C8A56A}
+.invite-brief h2{
+  margin:8px 0 18px;
+  font:600 20px/1.25 var(--font-sans);
+  letter-spacing:-.01em;
+  color:#F7F3EC;
+}
+.invite-facts{display:grid;gap:12px;margin:0 0 22px}
+.invite-facts div{display:grid;gap:3px}
+.invite-facts dt{font:500 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:#B4B0A4}
+.invite-facts dd{margin:0;font:500 14px/1.4 var(--font-sans);color:#F7F3EC;overflow-wrap:anywhere}
+.invite-steps{list-style:none;display:grid;gap:12px;margin:0 0 22px;padding:0}
+.invite-steps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font:14px/1.5 var(--font-sans);color:#D8D3C7}
+.invite-steps li>span{
+  display:grid;
+  place-items:center;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  border:1px solid #C8A56A;
+  color:#C8A56A;
+  font:600 11px/1 var(--font-mono);
+}
+.invite-secure{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  margin:0;
+  padding-top:16px;
+  border-top:1px solid rgba(247,243,236,.14);
+  color:#B4B0A4;
+  font:13px/1.5 var(--font-sans);
+}
+.invite-secure svg{flex:none;margin-top:2px;color:#C8A56A}
+
+.invite-done{
+  width:100%;
+  max-width:560px;
+  margin:8vh auto 0;
+  padding:36px 32px;
+  border-radius:20px;
+  border:1px solid var(--hairline);
+  background:var(--raised);
+  text-align:center;
+}
+.invite-done-icon{
+  display:grid;
+  place-items:center;
+  width:56px;
+  height:56px;
+  margin:0 auto 18px;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--success) 18%,transparent);
+  color:var(--success);
+}
+.invite-done h1{margin:6px 0 10px;font:700 28px/1.2 var(--font-sans);letter-spacing:-.02em}
+.invite-done p{margin:0 auto 20px;max-width:46ch;color:var(--text-secondary);font:15px/1.6 var(--font-sans)}
+.invite-done-meta{display:grid;gap:8px;margin:0 0 24px;padding:16px;border-radius:12px;background:var(--sunken);text-align:left}
+.invite-done-meta span{display:grid;gap:2px;font:13px/1.4 var(--font-sans);color:var(--text-muted)}
+.invite-done-meta b{font:600 14px/1.4 var(--font-sans);color:var(--ink);overflow-wrap:anywhere}
+.invite-primary{min-height:48px;border-radius:12px;padding:0 22px}
+
+@media(max-width:900px){
+  .invite-shell{grid-template-columns:minmax(0,1fr)}
+  .invite-brief{order:2}
+}
+@media(max-width:640px){
+  .invite-page{padding:20px 14px 40px}
+  .invite-card{padding:22px 18px;border-radius:16px}
+  .invite-card h1{font-size:25px}
+  .invite-grid{grid-template-columns:minmax(0,1fr)}
+  .invite-brief{padding:22px 18px;border-radius:16px}
+  .invite-submit{min-height:52px}
+  .invite-done{margin-top:4vh;padding:26px 20px}
+}
+@media(prefers-reduced-motion:reduce){
+  .invite-card,.invite-brief,.invite-submit{transition:none}
+}
+</style></head>
+<body>
+<div class="previewbar"><span><b>Static preview</b> of the rebuilt invitation screen. Rendered markup and the shipped stylesheet, no live API.</span><span>1. Marker invite, light</span><span>2. Student invite with errors, dark</span><span>3. Accepted</span></div>
+
+<main class="invite-page" data-invite-theme="light">
+  <div class="invite-shell">
+    <section class="invite-card">
+      <button class="invite-back" type="button">&larr; Sign in instead</button>
+      <div class="invite-brand-row"><span class="invite-mark">&#9878;</span>LM Legal</div>
+      <div class="eyebrow">STAFF INVITATION</div>
+      <h1>Complete your staff account</h1>
+      <p class="invite-lede">nomsa.dlamini@lmlegal.co.za has been invited as a marker. This personal link expires in 6 days.</p>
+      <form class="invite-form">
+        <label class="form-label">DISPLAY NAME<input value="Nomsa Dlamini" readonly></label>
+        <label class="form-label">PASSWORD
+          <div class="invite-password">
+            <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted)">&#128274;</span>
+            <input type="password" value="correcthorsebattery" readonly>
+            <button type="button" class="invite-eye">&#128065;</button>
+          </div>
+          <small>At least 12 characters. A short phrase is easier to remember than a single word.</small>
+        </label>
+        <label class="form-label">CONFIRM PASSWORD
+          <input type="password" value="correcthorsebattery" readonly>
+          <small class="invite-check ok">Both passwords match.</small>
+        </label>
+        <button class="button primary invite-submit" type="button">Accept invitation</button>
+        <p class="invite-legal">This link works once and only for the invited email address.</p>
+      </form>
+    </section>
+    <aside class="invite-brief">
+      <div class="eyebrow">YOUR INVITATION</div>
+      <h2>A place on the team</h2>
+      <dl class="invite-facts">
+        <div><dt>Email</dt><dd>nomsa.dlamini@lmlegal.co.za</dd></div>
+        <div><dt>Role</dt><dd>Marker</dd></div>
+        <div><dt>Link expires</dt><dd>6 days</dd></div>
+      </dl>
+      <ul class="invite-steps">
+        <li><span>1</span>Choose a password of at least 12 characters.</li>
+        <li><span>2</span>Confirm the name members and markers will see.</li>
+        <li><span>3</span>Sign in and start with the current matter.</li>
+      </ul>
+      <p class="invite-secure"><span style="color:#C8A56A">&#10003;</span> Only the invited email address can use this link, and it expires automatically.</p>
+    </aside>
+  </div>
+</main>
+
+
+<main class="invite-page" data-invite-theme="dark" style="padding-top:0">
+  <div class="invite-shell">
+    <section class="invite-card">
+      <button class="invite-back" type="button">&larr; Sign in instead</button>
+      <div class="invite-brand-row"><span class="invite-mark">&#9878;</span>LM Legal</div>
+      <div class="eyebrow">STUDENT INVITATION</div>
+      <h1>Set up your student account</h1>
+      <p class="invite-lede">thabo.mokoena@student.uct.ac.za has been invited as a student. This personal link expires in 2 days.</p>
+      <div class="invite-alert error"><span style="color:#F08A8A">!</span><span>The two passwords do not match.<small>Reference 4f9c1ab2</small></span></div>
+      <form class="invite-form">
+        <div class="invite-grid">
+          <label class="form-label">FIRST NAME<input value="Thabo" readonly></label>
+          <label class="form-label">LAST NAME<input value="Mokoena" readonly></label>
+        </div>
+        <div class="invite-grid">
+          <label class="form-label">DEGREE OR PROGRAMME<select><option>LLB</option></select></label>
+          <label class="form-label">YEAR OF STUDY<select><option>3rd year</option></select></label>
+        </div>
+        <label class="form-label">UNIVERSITY OR SCHOOL<input value="University of Cape Town" readonly></label>
+        <label class="form-label">PASSWORD
+          <div class="invite-password">
+            <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted)">&#128274;</span>
+            <input type="password" value="short" readonly>
+            <button type="button" class="invite-eye">&#128065;</button>
+          </div>
+          <small>At least 12 characters. A short phrase is easier to remember than a single word.</small>
+        </label>
+        <label class="form-label">CONFIRM PASSWORD
+          <input type="password" value="shorter" readonly>
+          <small class="invite-check">The two passwords do not match yet.</small>
+        </label>
+        <div class="auth-consents" style="display:grid;gap:8px;margin:12px 0;font:14px/1.4 var(--font-sans);color:var(--text-secondary)">
+          <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked readonly> I accept the <a href="#" style="color:var(--brass)">Terms of Use</a>.</label>
+          <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked readonly> I have read the <a href="#" style="color:var(--brass)">Privacy Notice</a>.</label>
+        </div>
+        <button class="button primary invite-submit" type="button" disabled>Accept invitation</button>
+        <p class="invite-legal">This link works once and only for the invited email address.</p>
+      </form>
+    </section>
+    <aside class="invite-brief">
+      <div class="eyebrow">YOUR INVITATION</div>
+      <h2>A place in the cohort</h2>
+      <dl class="invite-facts">
+        <div><dt>Email</dt><dd>thabo.mokoena@student.uct.ac.za</dd></div>
+        <div><dt>Role</dt><dd>Student</dd></div>
+        <div><dt>Link expires</dt><dd>2 days</dd></div>
+      </dl>
+      <ul class="invite-steps">
+        <li><span>1</span>Choose a password of at least 12 characters.</li>
+        <li><span>2</span>Add your study details so your cohort is correct.</li>
+        <li><span>3</span>Sign in and start with the current matter.</li>
+      </ul>
+      <p class="invite-secure"><span style="color:#C8A56A">&#10003;</span> Only the invited email address can use this link, and it expires automatically.</p>
+    </aside>
+  </div>
+</main>
+
+
+<main class="invite-page" data-invite-theme="light" style="padding-top:0">
+  <section class="invite-done">
+    <span class="invite-done-icon">&#10003;</span>
+    <div class="eyebrow" style="margin:0">INVITATION ACCEPTED</div>
+    <h1>Your account is ready</h1>
+    <p>Your staff account is active. Sign in with your invited email address and the password you just chose.</p>
+    <div class="invite-done-meta">
+      <span><b>nomsa.dlamini@lmlegal.co.za</b> invited email</span>
+      <span><b>Marker</b> account type</span>
+    </div>
+    <button class="button primary invite-primary" type="button">Continue to sign in</button>
+  </section>
+</main>
+
+</body></html>
