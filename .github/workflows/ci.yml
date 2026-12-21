@@ -63,7 +63,7 @@ jobs:
       - name: Production frontend build
         run: npm run build
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Store frontend build for gated Pages deployment
