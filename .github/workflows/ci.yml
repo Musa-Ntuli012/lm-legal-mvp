@@ -54,6 +54,8 @@ jobs:
         run: npm run check
       - name: Environment documentation in sync with the code
         run: npm run check:env
+      - name: Dockerfile build contexts resolve
+        run: npm run check:docker
       - name: Unit tests
         run: npm test
       - name: Apply versioned PostgreSQL migrations

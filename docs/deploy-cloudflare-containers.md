@@ -39,6 +39,9 @@ The Worker also has to set `X-Forwarded-Proto: https`. Express runs with `trust 
    `@cloudflare/containers` and `@cloudflare/workers-types` stay as dev dependencies for the same reason: they are needed when typing and bundling the Worker, not inside the API image.
 8. **`deploy-pages` still exists.** Two front ends on two origins is exactly the split described above. Once the Worker deployment is live, delete the `deploy-pages` job from `.github/workflows/ci.yml` and stop setting `CLOUDFLARE_API_READY` for Pages.
 
+9. **Each image builds from its own folder.** wrangler uses the Dockerfile's directory as the build context, so a path written from the repository root breaks. This actually happened: the first Workers Builds run built the API image and then failed on `COPY scanner/gateway.mjs` inside `scanner/Dockerfile`, because that context is `scanner/`. The file now uses relative paths and `npm run check:docker` verifies every `COPY` and `ADD` source in every Dockerfile against its own directory. CI runs it.
+10. **The Worker name must match the connected project.** Workers Builds passes its own Worker name to `wrangler deploy`. When `wrangler.jsonc` said `lm-legal` and the project was `lm-legal-mvp`, Cloudflare overrode the name and said it would open a pull request to fix the mismatch. The config now says `lm-legal-mvp`; keep the two in step if you rename either.
+
 ## Setup order
 
 Run these in order. Steps 1 to 3 can be done today without touching Cloudflare.
@@ -121,11 +124,14 @@ Verified:
 - `wrangler deploy --dry-run` accepted `wrangler.jsonc`: the two durable object bindings, the `v1` migration tag, both container definitions and the cron triggers all parsed and bundled. To get past the image step in a sandbox without Docker the two `image` values were temporarily pointed at a published registry reference, which validates the rest of the configuration.
 - `npm audit --audit-level=high` is clean with the added dev dependencies, which is why `wrangler` is called through `npx`.
 - `npm run check:env` reports 47 documented variables, 37 forwarded to the container, 11 deliberately container local, with no drift.
+- `npm run check:docker` resolves all 10 `COPY` sources across both Dockerfiles against their own directories, and fails when the old `scanner/...` path is put back.
 - The production preflight was run against a Supabase shaped environment. It rejects a `DATABASE_URL` without `sslmode=verify-full` (verified that `pg` sets `ssl` to `false` in that case, which means plaintext), a `SUPABASE_URL` from another project, a scan URL on the application host that is not `/internal/scan`, and two secrets holding the same value. Twelve preflight tests pass.
 
 Not verified:
 
-- No Docker daemon, so `Dockerfile.api` has never been built. The CI job `api-image` builds it and runs it on the next push.
+- A real Cloudflare Workers Builds run on 21 December built the API image end to end: `npm ci`, `tsc -p tsconfig.server.build.json`, `npm prune --omit=dev`, and the runtime layer, which exported as manifest `sha256:df1c75d1`. So the API image does build on Cloudflare's builder. It has still never been started.
+- That same run failed on the scanner image because of the build context problem in item 9. The path is fixed and `npm run check:docker` now catches it, but the scanner image has not been rebuilt since, so treat it as unbuilt until the next deploy shows it exporting.
+- No Docker daemon in this sandbox, so neither image can be built or run here.
 - Nothing has been deployed. No container has started on Cloudflare. `CLOUDFLARE_API_READY` is unset.
 - Outbound SMTP on 587 from a container, cited above as the main unknown.
 - The scanner image under Cloudflare's memory limits, and the real cold start window.

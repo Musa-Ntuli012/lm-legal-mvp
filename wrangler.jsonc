@@ -4,7 +4,9 @@
   // Secrets are never stored here: use `wrangler secret put <NAME>` for each name
   // listed in worker/index.ts (CONTAINER_ENV).
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "lm-legal",
+  // Must match the Worker this repository is connected to in Cloudflare Workers
+  // Builds. A mismatch makes Cloudflare override the name and open a pull request.
+  "name": "lm-legal-mvp",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],

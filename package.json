@@ -27,7 +27,8 @@
     "build:server": "tsc -p tsconfig.server.build.json",
     "deploy:dry": "npx wrangler@4 deploy --dry-run --outdir .wrangler-dry-run",
     "deploy": "npx wrangler@4 deploy",
-    "check:env": "node scripts/check-env.mjs"
+    "check:env": "node scripts/check-env.mjs",
+    "check:docker": "node scripts/check-dockerfiles.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
